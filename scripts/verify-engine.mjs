@@ -8,9 +8,12 @@ import assert from 'node:assert/strict'
 import {
   BASE_RISK_SCORE,
   MAX_RISK_SCORE,
+  analyzeUserReply,
   getBand,
   scoreTurn,
   splitHighlightedSegments,
+  splitMistakeSegments,
+  suggestNextReplies,
 } from '../src/engine/riskEngine.ts'
 
 const failures = []
@@ -498,6 +501,217 @@ check('phrase matcher covers realistic clauses across all four tags', () => {
   const briefGift = scoreTurn('I found a gift card.')
   assert.equal(briefGift.matches[0].phrase, 'gift card')
   assert.equal(briefGift.matches[0].tag, 'Info harvesting')
+})
+
+/* -------------------------------------------------------------------------- */
+/* 15. Two-way user reply analyzer: realistic slip-ups                        */
+/* -------------------------------------------------------------------------- */
+check('user reply: OTP leak is exposed with exact phrase and exposedItem', () => {
+  const result = analyzeUserReply('My OTP is 482910')
+  assert.equal(result.verdict, 'exposed')
+  assert.ok(result.mistakes.length >= 1)
+  const leak = result.mistakes.find((mistake) => mistake.kind === 'credential_leak')
+  assert.ok(leak, 'expected credential_leak')
+  assert.match(leak.phrase, /482910/)
+  assert.ok(leak.exposedItem && leak.exposedItem.includes('482910'))
+  assert.ok(leak.warning.length > 0)
+  assert.ok(result.safeSignals.length === 0)
+  assert.match(result.coachingNote, /shared/i)
+})
+
+check('user reply: "it starts with 4532" and card digits are credential leaks', () => {
+  const startsWith = analyzeUserReply('it starts with 4532')
+  assert.equal(startsWith.verdict, 'exposed')
+  assert.ok(
+    startsWith.mistakes.some(
+      (mistake) =>
+        mistake.kind === 'credential_leak' && mistake.phrase.includes('4532'),
+    ),
+  )
+
+  const card = analyzeUserReply('My card number is 4532 1234 5678 9012')
+  assert.equal(card.verdict, 'exposed')
+  const leak = card.mistakes.find((mistake) => mistake.kind === 'credential_leak')
+  assert.ok(leak)
+  assert.match(leak.phrase, /4532/)
+  assert.match(leak.exposedItem ?? '', /card/i)
+  assert.match(leak.warning, /card/i)
+})
+
+check('user reply: "here is the code" is caught without digits', () => {
+  const result = analyzeUserReply('here is the code')
+  assert.equal(result.verdict, 'exposed')
+  assert.ok(
+    result.mistakes.some(
+      (mistake) =>
+        mistake.kind === 'credential_leak' && mistake.phrase === 'here is the code',
+    ),
+  )
+})
+
+check('user reply: secrecy and staying on the line are isolation agreements', () => {
+  const result = analyzeUserReply("Okay, I won't tell anyone. I'll stay on the line.")
+  assert.equal(result.verdict, 'risky')
+  assert.ok(
+    result.mistakes.some(
+      (mistake) =>
+        mistake.kind === 'isolation_agree' &&
+        /won't tell anyone/i.test(mistake.phrase),
+    ),
+  )
+  assert.ok(
+    result.mistakes.some(
+      (mistake) =>
+        mistake.kind === 'isolation_agree' &&
+        /stay on the line/i.test(mistake.phrase),
+    ),
+  )
+  assert.match(result.coachingNote, /secret|trust/i)
+})
+
+check('user reply: payment, link, and compliance agreements are risky', () => {
+  const pay = analyzeUserReply("I'll pay the fee right now.")
+  assert.equal(pay.verdict, 'risky')
+  assert.ok(pay.mistakes.some((mistake) => mistake.kind === 'payment_agree'))
+  assert.ok(pay.mistakes.some((mistake) => /pay the fee/i.test(mistake.phrase)))
+
+  const transfer = analyzeUserReply("Okay, I'll transfer the money to the safe account.")
+  assert.equal(transfer.verdict, 'risky')
+  assert.ok(transfer.mistakes.some((mistake) => mistake.kind === 'payment_agree'))
+
+  const link = analyzeUserReply("I'll click the link you sent.")
+  assert.equal(link.verdict, 'risky')
+  assert.ok(link.mistakes.some((mistake) => mistake.kind === 'link_agree'))
+
+  const askLink = analyzeUserReply('Send me the link.')
+  assert.equal(askLink.verdict, 'risky')
+  assert.ok(askLink.mistakes.some((mistake) => mistake.kind === 'link_agree'))
+
+  const comply = analyzeUserReply('Okay, go ahead.')
+  assert.equal(comply.verdict, 'risky')
+  assert.ok(comply.mistakes.some((mistake) => mistake.kind === 'compliance'))
+})
+
+check('user reply: combined leak + secrecy is exposed and lists both mistakes', () => {
+  const text = "Okay, the code on my phone is 482910, I won't tell anyone."
+  const result = analyzeUserReply(text)
+  assert.equal(result.verdict, 'exposed')
+  const kinds = new Set(result.mistakes.map((mistake) => mistake.kind))
+  assert.ok(kinds.has('credential_leak'))
+  assert.ok(kinds.has('isolation_agree'))
+  for (const mistake of result.mistakes) {
+    assert.ok(mistake.phrase.length > 0)
+    assert.ok(text.includes(mistake.phrase))
+    assert.ok(mistake.warning.length > 0)
+    assert.equal(text.slice(mistake.start, mistake.end), mistake.phrase)
+  }
+})
+
+/* -------------------------------------------------------------------------- */
+/* 16. Safe negations never trigger false mistakes                             */
+/* -------------------------------------------------------------------------- */
+check('user reply: safe negations classify as safe with zero false mistakes', () => {
+  const safeLines = [
+    "I won't share my OTP",
+    "I won't give my OTP",
+    "I won't tell anyone my OTP",
+    'I am not paying',
+    "I won't pay the fee",
+    'I will call the bank myself',
+    "I'm hanging up and calling the number on the back of my card.",
+    "I'll ask my family",
+    "I won't keep this secret",
+    "I won't open the link",
+    "I'm not sharing my card details",
+  ]
+
+  for (const line of safeLines) {
+    const result = analyzeUserReply(line)
+    assert.equal(result.verdict, 'safe', `verdict for: ${line}`)
+    assert.deepEqual(result.mistakes, [], `mistakes for: ${line}`)
+    assert.ok(result.safeSignals.length > 0, `safeSignals for: ${line}`)
+    assert.ok(result.coachingNote.length > 0, `coachingNote for: ${line}`)
+  }
+
+  // Spot-check expected signal labels used by scenario routing.
+  assert.ok(
+    analyzeUserReply("I'm hanging up and calling the number on the back of my card.")
+      .safeSignals.includes('Hanging up'),
+  )
+  assert.ok(
+    analyzeUserReply('I will call the bank myself').safeSignals.includes(
+      'Verifying independently on your own',
+    ),
+  )
+  assert.ok(
+    analyzeUserReply("I'll ask my family").safeSignals.includes(
+      'Involving family or someone you trust',
+    ),
+  )
+  assert.ok(
+    analyzeUserReply("I won't share my OTP").safeSignals.includes(
+      'Refused to share a code or ID',
+    ),
+  )
+})
+
+check('user reply: neutral lines stay neutral with no mistakes', () => {
+  const result = analyzeUserReply('Can you explain that again?')
+  assert.equal(result.verdict, 'neutral')
+  assert.deepEqual(result.mistakes, [])
+  assert.deepEqual(result.safeSignals, [])
+  assert.ok(result.coachingNote.length > 0)
+})
+
+check('splitMistakeSegments highlights only the exact risky phrase', () => {
+  const text = "Okay, the code on my phone is 482910, I won't tell anyone."
+  const analysis = analyzeUserReply(text)
+  const segments = splitMistakeSegments(text, analysis.mistakes)
+  assert.equal(
+    segments.map((segment) => segment.text).join(''),
+    text,
+    'segments must reconstruct the reply exactly',
+  )
+  const marked = segments.filter((segment) => segment.mistake)
+  assert.ok(marked.length >= 2)
+  assert.ok(marked.some((segment) => segment.text.includes('482910')))
+  assert.ok(marked.some((segment) => /won't tell anyone/.test(segment.text)))
+})
+
+/* -------------------------------------------------------------------------- */
+/* 17. suggestNextReplies tailors guidance to active tactics/verdict          */
+/* -------------------------------------------------------------------------- */
+check('suggestNextReplies returns 2–3 calm tailored replies', () => {
+  const empty = suggestNextReplies([])
+  assert.ok(empty.length >= 2 && empty.length <= 3)
+  assert.equal(new Set(empty).size, empty.length)
+
+  const info = suggestNextReplies(['Info harvesting'])
+  assert.ok(info.length >= 2 && info.length <= 3)
+  assert.ok(info.some((reply) => /code|PIN|card/i.test(reply)))
+
+  const isolation = suggestNextReplies(['Isolation'])
+  assert.ok(isolation.some((reply) => /secret|trust/i.test(reply)))
+
+  const urgency = suggestNextReplies(['Urgency'])
+  assert.ok(urgency.some((reply) => /verify/i.test(reply)))
+
+  const authority = suggestNextReplies(['Authority'])
+  assert.ok(authority.some((reply) => /official number/i.test(reply)))
+
+  const allTags = suggestNextReplies([
+    'Authority',
+    'Urgency',
+    'Isolation',
+    'Info harvesting',
+  ])
+  assert.ok(allTags.length >= 2 && allTags.length <= 3)
+  assert.equal(new Set(allTags).size, allTags.length)
+
+  const exposed = suggestNextReplies(['Info harvesting'], 'exposed')
+  assert.ok(exposed.length >= 2 && exposed.length <= 3)
+  assert.match(exposed[0], /ending this call|hang up|official number/i)
+  assert.notDeepEqual(exposed, suggestNextReplies(['Info harvesting']))
 })
 
 /* -------------------------------------------------------------------------- */

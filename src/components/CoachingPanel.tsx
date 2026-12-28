@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react'
 import { REPORTING_LINKS } from '../config/app'
-import { getBand, splitHighlightedSegments } from '../engine/riskEngine'
+import {
+  getBand,
+  splitHighlightedSegments,
+  splitMistakeSegments,
+} from '../engine/riskEngine'
 import type { RiskBand, SignalMatch } from '../engine/riskEngine'
 import type { PublicChoice, Scenario, ScenarioTurn } from '../data/scenarios'
 import { getPostCallVerdict } from './PhoneStage'
-import type { CallStatus, ConsentState, TranscriptMatch } from './PhoneStage'
+import type {
+  CallStatus,
+  ConsentState,
+  TranscriptMatch,
+  UserReplyRecord,
+} from './PhoneStage'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
 import { FOCUS_RING, M3ScallopBadge, getStackRadius } from './ui'
@@ -21,10 +30,12 @@ export interface CoachingPanelProps {
   allMatches?: TranscriptMatch[]
   visitedTurnIds?: string[]
   exposedItems?: string[]
+  userReplies?: UserReplyRecord[]
   lastOutcomeNote?: string
   endedSafely?: boolean
   onStartCall: () => void
   onSelectChoice: (choiceId: string) => void
+  onSubmitCustomReply: (text: string) => void
   onEndCall: () => void
   onConsentKnown: () => void
   onConsentAnalyze: () => void
@@ -68,10 +79,12 @@ export function CoachingPanel({
   allMatches,
   visitedTurnIds,
   exposedItems = [],
+  userReplies = [],
   lastOutcomeNote,
   endedSafely,
   onStartCall,
   onSelectChoice,
+  onSubmitCustomReply,
   onEndCall,
   onConsentKnown,
   onConsentAnalyze,
@@ -79,6 +92,8 @@ export function CoachingPanel({
   onToggleMobilePreview,
 }: CoachingPanelProps) {
   const [confirmKnownOpen, setConfirmKnownOpen] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
+  const [customDraft, setCustomDraft] = useState('')
   const band = getBand(riskScore)
   const isHighRisk = riskScore >= 65
   const bandStyle = BAND_STYLES[band]
@@ -87,6 +102,8 @@ export function CoachingPanel({
 
   useEffect(() => {
     setConfirmKnownOpen(false)
+    setCustomOpen(false)
+    setCustomDraft('')
   }, [currentTurn.id, consentState, riskScore])
 
   const handleKnownClick = () => {
@@ -124,6 +141,13 @@ export function CoachingPanel({
       : turnId === currentTurn.id
         ? matches
         : []
+
+  const slippedReplies = userReplies.filter(
+    (reply) => reply.analysis.mistakes.length > 0,
+  )
+  const safeReplies = userReplies.filter(
+    (reply) => reply.analysis.verdict === 'safe',
+  )
 
   return (
     <aside
@@ -198,35 +222,120 @@ export function CoachingPanel({
               </div>
             ) : null}
 
+            {slippedReplies.length > 0 ? (
+              <div className="rounded-[18px] bg-[var(--red-container)] text-[var(--red-ink)] px-3.5 py-2.5 text-[12.5px]">
+                <p className="font-semibold">Where you slipped</p>
+                <div className="mt-1.5 space-y-2">
+                  {slippedReplies.map((reply) => (
+                    <div key={reply.id} className="space-y-0.5">
+                      <p className="font-coaching text-[13px] leading-[1.5]">
+                        {splitMistakeSegments(
+                          reply.text,
+                          reply.analysis.mistakes,
+                        ).map((segment, index) =>
+                          segment.mistake ? (
+                            <mark
+                              key={`${reply.id}-${index}`}
+                              className="rounded-md bg-[var(--bg-surface)] text-[var(--red-ink)] px-1 font-medium"
+                            >
+                              {segment.text}
+                            </mark>
+                          ) : (
+                            <span key={`${reply.id}-${index}`}>
+                              {segment.text}
+                            </span>
+                          ),
+                        )}
+                      </p>
+                      <p className="font-coaching text-[12px] leading-[1.45] opacity-90">
+                        {reply.analysis.mistakes
+                          .map((mistake) => mistake.warning)
+                          .join(' ')}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {safeReplies.length > 0 ? (
+              <div className="rounded-[18px] bg-[var(--green-container)] text-[var(--green-ink)] px-3.5 py-2.5 text-[12.5px]">
+                <p className="font-semibold">Good pushback</p>
+                <div className="mt-1.5 space-y-1.5">
+                  {safeReplies.map((reply) => (
+                    <div key={reply.id} className="space-y-0.5">
+                      <p className="font-coaching text-[13px] leading-[1.5]">
+                        “{reply.text}”
+                      </p>
+                      <p className="font-coaching text-[12px] leading-[1.45] opacity-90">
+                        {reply.analysis.coachingNote}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <div className="space-y-2.5">
               <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                 Call transcript
               </p>
               <div className="space-y-3">
                 {visitedTurns.map((turn) => (
-                  <div key={turn.id} className="space-y-1">
-                    <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
-                      {turn.speakerName}
-                    </p>
-                    <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)]">
-                      {splitHighlightedSegments(
-                        turn.transcript,
-                        getMatchesForTurn(turn.id),
-                      ).map((segment, index) =>
-                        segment.tag ? (
-                          <mark
-                            key={`${turn.id}-${index}`}
-                            className="rounded-md bg-[var(--red-container)] text-[var(--red-ink)] px-1 font-medium"
-                          >
-                            {segment.text}
-                          </mark>
-                        ) : (
-                          <span key={`${turn.id}-${index}`}>
-                            {segment.text}
-                          </span>
-                        ),
-                      )}
-                    </p>
+                  <div key={turn.id} className="space-y-1.5">
+                    <div className="space-y-1">
+                      <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                        {turn.speakerName}
+                      </p>
+                      <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)]">
+                        {splitHighlightedSegments(
+                          turn.transcript,
+                          getMatchesForTurn(turn.id),
+                        ).map((segment, index) =>
+                          segment.tag ? (
+                            <mark
+                              key={`${turn.id}-${index}`}
+                              className="rounded-md bg-[var(--red-container)] text-[var(--red-ink)] px-1 font-medium"
+                            >
+                              {segment.text}
+                            </mark>
+                          ) : (
+                            <span key={`${turn.id}-${index}`}>
+                              {segment.text}
+                            </span>
+                          ),
+                        )}
+                      </p>
+                    </div>
+
+                    {userReplies
+                      .filter((reply) => reply.turnId === turn.id)
+                      .map((reply) => (
+                        <div key={reply.id} className="space-y-1">
+                          <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                            You
+                          </p>
+                          <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)]">
+                            {splitMistakeSegments(
+                              reply.text,
+                              reply.analysis.mistakes,
+                            ).map((segment, index) =>
+                              segment.mistake ? (
+                                <mark
+                                  key={`${reply.id}-${index}`}
+                                  className="rounded-md bg-[var(--red-container)] text-[var(--red-ink)] px-1 font-medium"
+                                >
+                                  {segment.text}
+                                </mark>
+                              ) : (
+                                <span key={`${reply.id}-${index}`}>
+                                  {segment.text}
+                                </span>
+                              ),
+                            )}
+                          </p>
+                        </div>
+                      ))}
                   </div>
                 ))}
               </div>
@@ -378,6 +487,44 @@ export function CoachingPanel({
                     </span>
                   </button>
                 ))}
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCustomOpen((open) => !open)}
+                  aria-expanded={customOpen}
+                  className={`h-8 px-3 rounded-full bg-[var(--bg-pill)] text-[var(--text-secondary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] text-[11.5px] font-semibold m3-morph active:rounded-[12px] ${FOCUS_RING}`}
+                >
+                  Or type your own reply
+                </button>
+
+                {customOpen ? (
+                  <div className="mt-2 space-y-2">
+                    <textarea
+                      rows={2}
+                      value={customDraft}
+                      onChange={(event) => setCustomDraft(event.target.value)}
+                      aria-label="Type your own reply"
+                      placeholder="Type what you would say..."
+                      className={`box-border w-full rounded-[18px] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 resize-none overflow-y-auto ${FOCUS_RING}`}
+                    />
+                    <button
+                      type="button"
+                      disabled={!customDraft.trim()}
+                      onClick={() => {
+                        const text = customDraft.trim()
+                        if (!text) return
+                        onSubmitCustomReply(text)
+                        setCustomDraft('')
+                        setCustomOpen(false)
+                      }}
+                      className={`h-9 px-4 rounded-full bg-[var(--blue-solid)] text-[var(--blue-solid-ink)] text-[12.5px] font-semibold m3-morph active:rounded-[14px] disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS_RING}`}
+                    >
+                      Send reply
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>
           </>

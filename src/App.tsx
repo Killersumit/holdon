@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HONEST_DISCLOSURE } from './config/app'
 import {
   BASE_RISK_SCORE,
+  analyzeUserReply,
   scoreTurn,
 } from './engine/riskEngine'
 import type { TacticTag } from './engine/riskEngine'
@@ -17,6 +18,7 @@ import type {
   CallStatus,
   ConsentState,
   TranscriptMatch,
+  UserReplyRecord,
 } from './components/PhoneStage'
 import { TopBar } from './components/TopBar'
 import { FOCUS_RING } from './components/ui'
@@ -27,6 +29,7 @@ interface CallProgress {
   seenTags: TacticTag[]
   allMatches: TranscriptMatch[]
   exposedItems: string[]
+  userReplies: UserReplyRecord[]
   visitedTurnIds: string[]
   lastOutcomeNote?: string
   endedSafely?: boolean
@@ -51,6 +54,7 @@ function scoreFreshScenario(scenario: Scenario): CallProgress {
       turnNumber: firstTurn.turnNumber,
     })),
     exposedItems: [],
+    userReplies: [],
     visitedTurnIds: [firstTurn.id],
     lastOutcomeNote: undefined,
     endedSafely: undefined,
@@ -79,6 +83,7 @@ function scoreIntoProgress(
       })),
     ],
     exposedItems: progress.exposedItems,
+    userReplies: progress.userReplies,
     visitedTurnIds: progress.visitedTurnIds,
     lastOutcomeNote: progress.lastOutcomeNote,
     endedSafely: progress.endedSafely,
@@ -255,6 +260,92 @@ export default function App() {
     setReplayCount((count) => count + 1)
   }
 
+  const handleCustomReply = (rawText: string) => {
+    if (callStatus !== 'active') return
+
+    const text = rawText.trim()
+    if (!text) return
+
+    const analysis = analyzeUserReply(text)
+    const userReply: UserReplyRecord = {
+      id: `${currentTurn.id}-custom-${progress.userReplies.length + 1}`,
+      turnId: currentTurn.id,
+      turnNumber: currentTurn.turnNumber,
+      text,
+      analysis,
+    }
+
+    const addReplyAndExposure = (previous: CallProgress): CallProgress => {
+      const nextExposedItems = [...previous.exposedItems]
+      for (const mistake of analysis.mistakes) {
+        if (
+          mistake.exposedItem &&
+          !nextExposedItems.includes(mistake.exposedItem)
+        ) {
+          nextExposedItems.push(mistake.exposedItem)
+        }
+      }
+      return {
+        ...previous,
+        exposedItems: nextExposedItems,
+        userReplies: [...previous.userReplies, userReply],
+      }
+    }
+
+    const isExplicitSafeExit =
+      analysis.verdict === 'safe' &&
+      analysis.safeSignals.some(
+        (signal) =>
+          signal === 'Hanging up' ||
+          signal === 'Verifying independently on your own' ||
+          signal === 'Involving family or someone you trust',
+      )
+
+    const firstMistakeNote =
+      analysis.mistakes.find(
+        (mistake) => mistake.kind === 'credential_leak',
+      )?.warning ?? analysis.mistakes[0]?.warning
+
+    if (isExplicitSafeExit) {
+      setProgress((previous) => ({
+        ...addReplyAndExposure(previous),
+        lastOutcomeNote: analysis.coachingNote,
+        endedSafely: true,
+      }))
+      setCallStatus('ended')
+      return
+    }
+
+    const currentIndex = scenario.turns.findIndex(
+      (turn) => turn.id === currentTurn.id,
+    )
+    const nextTurn = scenario.turns[currentIndex + 1]
+
+    if (!nextTurn) {
+      setProgress((previous) => ({
+        ...addReplyAndExposure(previous),
+        lastOutcomeNote: firstMistakeNote ?? analysis.coachingNote,
+        endedSafely:
+          analysis.verdict === 'safe' ? true : previous.endedSafely,
+      }))
+      setCallStatus('ended')
+      return
+    }
+
+    setProgress((previous) => {
+      const withReply = addReplyAndExposure(previous)
+      const nextProgress = scoreIntoProgress(withReply, nextTurn)
+      return {
+        ...nextProgress,
+        visitedTurnIds: nextProgress.visitedTurnIds.includes(nextTurn.id)
+          ? nextProgress.visitedTurnIds
+          : [...nextProgress.visitedTurnIds, nextTurn.id],
+      }
+    })
+    setCurrentTurnId(nextTurn.id)
+    setReplayCount((count) => count + 1)
+  }
+
   const handleResetCall = () => {
     setReplayCount(0)
     setMobilePreview(false)
@@ -314,9 +405,11 @@ export default function App() {
                   matches={currentMatches}
                   choices={publicChoices}
                   onSelectChoice={handleSelectChoice}
+                  onSubmitCustomReply={handleCustomReply}
                   allMatches={progress.allMatches}
                   visitedTurnIds={progress.visitedTurnIds}
                   exposedItems={progress.exposedItems}
+                  userReplies={progress.userReplies}
                   lastOutcomeNote={progress.lastOutcomeNote}
                   endedSafely={progress.endedSafely}
                   isCompactMode={mobilePreview}
@@ -376,10 +469,12 @@ export default function App() {
                 allMatches={progress.allMatches}
                 visitedTurnIds={progress.visitedTurnIds}
                 exposedItems={progress.exposedItems}
+                userReplies={progress.userReplies}
                 lastOutcomeNote={progress.lastOutcomeNote}
                 endedSafely={progress.endedSafely}
                 onStartCall={handleStartCall}
                 onSelectChoice={handleSelectChoice}
+                onSubmitCustomReply={handleCustomReply}
                 onEndCall={handleEndCall}
                 onConsentKnown={handleConsentKnown}
                 onConsentAnalyze={handleConsentAnalyze}

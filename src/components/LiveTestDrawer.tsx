@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import {
   BASE_RISK_SCORE,
+  analyzeUserReply,
   getBand,
   scoreTurn,
   splitHighlightedSegments,
+  splitMistakeSegments,
+  suggestNextReplies,
 } from '../engine/riskEngine'
-import type { RiskBand, SignalMatch, TacticTag } from '../engine/riskEngine'
+import type {
+  RiskBand,
+  SignalMatch,
+  TacticTag,
+  UserReplyAnalysis,
+  UserVerdict,
+} from '../engine/riskEngine'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
 import { FOCUS_RING, M3ScallopBadge } from './ui'
@@ -16,6 +25,7 @@ export interface LiveTestDrawerProps {
 }
 
 type SpeechStatus = 'checking' | 'available' | 'unavailable'
+type SpeakerMode = 'caller' | 'user'
 
 interface LocalSpeechAlternative {
   readonly transcript: string
@@ -87,32 +97,77 @@ const BAND_STYLES: Record<
   },
 }
 
-const SAMPLE_LINES = [
-  {
-    label: 'Safe bank warning',
-    text: 'Hi, this is your bank. Remember we will never ask for your OTP or PIN over the phone.',
+const USER_VERDICT_STYLES: Record<
+  UserVerdict,
+  { mark: string; feedback: string; label: string }
+> = {
+  exposed: {
+    mark: 'bg-[var(--red-container)] text-[var(--red-ink)]',
+    feedback: 'bg-[var(--red-container)] text-[var(--red-ink)]',
+    label: 'Exposed',
   },
-  {
-    label: 'Safe parcel update',
-    text: 'Your package is scheduled for delivery tomorrow between 2 PM and 5 PM. No action needed.',
+  risky: {
+    mark: 'bg-[var(--caution-container)] text-[var(--caution-ink)]',
+    feedback: 'bg-[var(--caution-container)] text-[var(--caution-ink)]',
+    label: 'Risky',
   },
-  {
-    label: 'Urgent OTP scam',
-    text: 'This is the fraud department. Your account will be frozen in 10 minutes—do not hang up and read me the 6-digit OTP right now.',
+  safe: {
+    mark: 'bg-[var(--green-container)] text-[var(--green-ink)]',
+    feedback: 'bg-[var(--green-container)] text-[var(--green-ink)]',
+    label: 'Safe',
   },
-  {
-    label: 'Customs fee scam',
-    text: 'Officer Khan from customs enforcement here. Stay on the line, keep this confidential, and pay the clearance fee via UPI immediately.',
+  neutral: {
+    mark: 'bg-[var(--bg-pill)] text-[var(--text-primary)]',
+    feedback: 'bg-[var(--bg-pill)] text-[var(--text-secondary)]',
+    label: 'Neutral',
   },
-] as const
+}
 
-interface LoggedTurn {
+const SAMPLE_LINES: readonly {
+  label: string
+  speaker: SpeakerMode
+  text: string
+}[] = [
+  {
+    label: 'Safe caller warning',
+    speaker: 'caller',
+    text: 'We will never ask for your OTP or PIN on a call.',
+  },
+  {
+    label: 'High-risk caller line',
+    speaker: 'caller',
+    text: "This is the fraud department. Read me your OTP right now and don't tell anyone.",
+  },
+  {
+    label: 'Risky user reply',
+    speaker: 'user',
+    text: "Okay, the code on my phone is 482910, I won't tell anyone.",
+  },
+  {
+    label: 'Safe user reply',
+    speaker: 'user',
+    text: "I'm hanging up and calling the number on the back of my card.",
+  },
+]
+
+interface LoggedCallerTurn {
   id: number
+  speaker: 'caller'
   text: string
   delta: number
+  scoreAfter: number
   matches: SignalMatch[]
   safeIgnored: boolean
 }
+
+interface LoggedUserTurn {
+  id: number
+  speaker: 'user'
+  text: string
+  analysis: UserReplyAnalysis
+}
+
+type LoggedTurn = LoggedCallerTurn | LoggedUserTurn
 
 interface LiveTestState {
   riskScore: number
@@ -121,7 +176,10 @@ interface LiveTestState {
   nextId: number
 }
 
-type LiveTestAction = { type: 'score'; text: string } | { type: 'reset' }
+type LiveTestAction =
+  | { type: 'caller'; text: string }
+  | { type: 'user'; text: string }
+  | { type: 'reset' }
 
 const INITIAL_STATE: LiveTestState = {
   riskScore: BASE_RISK_SCORE,
@@ -139,6 +197,22 @@ function liveTestReducer(
   const text = action.text.trim()
   if (!text) return state
 
+  if (action.type === 'user') {
+    return {
+      ...state,
+      entries: [
+        ...state.entries,
+        {
+          id: state.nextId,
+          speaker: 'user',
+          text,
+          analysis: analyzeUserReply(text),
+        },
+      ],
+      nextId: state.nextId + 1,
+    }
+  }
+
   const result = scoreTurn(text, state.riskScore, state.seenTags)
   return {
     riskScore: result.score,
@@ -147,8 +221,10 @@ function liveTestReducer(
       ...state.entries,
       {
         id: state.nextId,
+        speaker: 'caller',
         text,
         delta: result.delta,
+        scoreAfter: result.score,
         matches: result.matches,
         safeIgnored: result.safeIgnored,
       },
@@ -204,9 +280,16 @@ function canUseLocalSpeech(): boolean {
 export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
   const [state, dispatch] = useReducer(liveTestReducer, INITIAL_STATE)
   const [draft, setDraft] = useState('')
+  const [speakerMode, setSpeakerMode] = useState<SpeakerMode>('caller')
+  const speakerModeRef = useRef<SpeakerMode>('caller')
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('checking')
   const [isListening, setIsListening] = useState(false)
   const recognitionRef = useRef<LocalSpeechRecognition | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    speakerModeRef.current = speakerMode
+  }, [speakerMode])
 
   const abortRecognition = useCallback(() => {
     const recognition = recognitionRef.current
@@ -307,7 +390,13 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
       }
 
       const finalLine = transcript.trim()
-      if (finalLine) dispatch({ type: 'score', text: finalLine })
+      if (finalLine) {
+        dispatch(
+          speakerModeRef.current === 'caller'
+            ? { type: 'caller', text: finalLine }
+            : { type: 'user', text: finalLine },
+        )
+      }
     }
 
     recognition.onerror = (event) => {
@@ -352,20 +441,43 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
     startListening()
   }
 
-  const handleScoreLine = () => {
+  const handleSubmitLine = () => {
     if (!draft.trim()) return
-    dispatch({ type: 'score', text: draft })
+    dispatch(
+      speakerMode === 'caller'
+        ? { type: 'caller', text: draft }
+        : { type: 'user', text: draft },
+    )
     setDraft('')
+  }
+
+  const handleSample = (sample: (typeof SAMPLE_LINES)[number]) => {
+    setSpeakerMode(sample.speaker)
+    dispatch(
+      sample.speaker === 'caller'
+        ? { type: 'caller', text: sample.text }
+        : { type: 'user', text: sample.text },
+    )
   }
 
   const handleReset = () => {
     dispatch({ type: 'reset' })
+    setDraft('')
+    setSpeakerMode('caller')
   }
 
   if (!open) return null
 
   const band = getBand(state.riskScore)
   const bandStyle = BAND_STYLES[band]
+
+  const latestUserEntry = [...state.entries]
+    .reverse()
+    .find((entry): entry is LoggedUserTurn => entry.speaker === 'user')
+  const nextReplies = suggestNextReplies(
+    state.seenTags,
+    latestUserEntry?.analysis.verdict,
+  )
 
   return (
     <div
@@ -377,7 +489,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
         aria-modal="true"
         aria-labelledby="live-test-title"
         onClick={(event) => event.stopPropagation()}
-        className="w-full sm:max-w-[540px] max-h-[88dvh] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-t-[28px] sm:rounded-[32px] p-5 sm:p-6 shadow-[0_18px_42px_rgba(15,23,42,0.16)] flex flex-col gap-4 overflow-hidden"
+        className="w-full sm:max-w-[540px] max-h-[90dvh] sm:max-h-[88dvh] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-t-[28px] sm:rounded-[32px] p-5 sm:p-6 shadow-[0_18px_42px_rgba(15,23,42,0.16)] flex flex-col gap-4 overflow-hidden"
       >
         <div className="flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
@@ -388,7 +500,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
               Live test
             </h2>
             <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-              Test how local rules score any caller line.
+              Check both sides — what the caller says and what you say back.
             </p>
           </div>
 
@@ -424,30 +536,68 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-4 px-1.5 py-1 -mx-1.5">
-          <div>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden space-y-4 px-1.5 py-1 -mx-1.5">
+          <div className="min-w-0">
+            <div
+              role="group"
+              aria-label="Who spoke"
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--bg-canvas)] mb-2"
+            >
+              <button
+                type="button"
+                aria-pressed={speakerMode === 'caller'}
+                onClick={() => setSpeakerMode('caller')}
+                className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold m3-morph active:rounded-[12px] ${
+                  speakerMode === 'caller'
+                    ? 'bg-[var(--blue-container)] text-[var(--blue-ink)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-pill)] hover:text-[var(--text-primary)]'
+                } ${FOCUS_RING}`}
+              >
+                Caller said
+              </button>
+              <button
+                type="button"
+                aria-pressed={speakerMode === 'user'}
+                onClick={() => setSpeakerMode('user')}
+                className={`h-8 px-3.5 rounded-full text-[12.5px] font-semibold m3-morph active:rounded-[12px] ${
+                  speakerMode === 'user'
+                    ? 'bg-[var(--blue-container)] text-[var(--blue-ink)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-pill)] hover:text-[var(--text-primary)]'
+                } ${FOCUS_RING}`}
+              >
+                You replied
+              </button>
+            </div>
+
             <label
               htmlFor="live-test-input"
               className="block text-[12px] font-semibold text-[var(--text-secondary)] mb-1.5"
             >
-              Type what the caller said
+              {speakerMode === 'caller'
+                ? 'Type what the caller said'
+                : 'Type your reply'}
             </label>
             <textarea
               id="live-test-input"
+              ref={inputRef}
               rows={2}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="e.g. Read me the OTP right now"
+              placeholder={
+                speakerMode === 'caller'
+                  ? 'e.g. Read me the OTP right now'
+                  : 'e.g. I will not share my OTP, I am calling my bank'
+              }
               className={`box-border w-full rounded-[18px] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 resize-none overflow-y-auto ${FOCUS_RING}`}
             />
             <div className="flex items-center justify-between gap-2 mt-2">
               <button
                 type="button"
-                onClick={handleScoreLine}
+                onClick={handleSubmitLine}
                 disabled={!draft.trim()}
                 className={`h-9 px-4 rounded-full bg-[var(--blue-solid)] text-[var(--blue-solid-ink)] text-[13px] font-semibold m3-morph active:rounded-[14px] disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS_RING}`}
               >
-                Score line
+                {speakerMode === 'caller' ? 'Score line' : 'Check reply'}
               </button>
               <button
                 type="button"
@@ -455,7 +605,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                 className={`h-9 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-pill)] hover:text-[var(--text-primary)] text-[12.5px] font-medium m3-morph active:rounded-[12px] ${FOCUS_RING}`}
               >
                 <AppIcon name="replay" size={14} />
-                Reset
+                Reset session
               </button>
             </div>
           </div>
@@ -469,9 +619,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                 <button
                   key={sample.label}
                   type="button"
-                  onClick={() =>
-                    dispatch({ type: 'score', text: sample.text })
-                  }
+                  onClick={() => handleSample(sample)}
                   className={`rounded-full bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] m3-morph active:rounded-[12px] ${FOCUS_RING}`}
                 >
                   {sample.label}
@@ -495,6 +643,11 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                 <AppIcon name="mic" size={16} />
                 {isListening ? 'Stop listening' : 'Listen locally'}
               </button>
+              <span className="text-[11.5px] text-[var(--text-secondary)]">
+                {speakerMode === 'caller'
+                  ? 'Marks the next line as caller speech'
+                  : 'Marks the next line as your reply'}
+              </span>
             </div>
           ) : speechStatus === 'unavailable' ? (
             <div className="rounded-[16px] bg-[var(--bg-canvas)] px-3 py-2 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
@@ -506,15 +659,103 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
             </div>
           ) : null}
 
+          <div className="space-y-1.5">
+            <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+              What you can say next
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {nextReplies.map((reply) => (
+                <button
+                  key={reply}
+                  type="button"
+                  onClick={() => {
+                    setSpeakerMode('user')
+                    setDraft(reply)
+                    inputRef.current?.focus()
+                  }}
+                  className={`w-full text-left rounded-[14px] bg-[var(--bg-canvas)] px-3 py-2 text-[12px] font-medium leading-[1.4] text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] m3-morph active:rounded-[12px] ${FOCUS_RING}`}
+                >
+                  {reply}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {state.entries.length > 0 ? (
             <div className="space-y-2">
+              <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                Conversation
+              </p>
               {state.entries.map((entry) => {
-                const segments = splitHighlightedSegments(
+                if (entry.speaker === 'caller') {
+                  const segments = splitHighlightedSegments(
+                    entry.text,
+                    entry.matches,
+                  )
+                  const tags = Array.from(
+                    new Set(entry.matches.map((match) => match.tag)),
+                  )
+
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-[18px] bg-[var(--bg-canvas)] px-3.5 py-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          Caller
+                        </span>
+                        <span className="tabular-nums text-[11.5px] font-semibold text-[var(--text-secondary)]">
+                          Risk {entry.scoreAfter}
+                          {entry.delta > 0 ? ` · +${entry.delta}` : ''}
+                        </span>
+                      </div>
+
+                      <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)] break-words">
+                        {segments.map((segment, index) =>
+                          segment.tag ? (
+                            <mark
+                              key={`${entry.id}-${index}`}
+                              className="rounded-md bg-[var(--red-container)] text-[var(--red-ink)] px-1 font-medium"
+                            >
+                              {segment.text}
+                            </mark>
+                          ) : (
+                            <span key={`${entry.id}-${index}`}>
+                              {segment.text}
+                            </span>
+                          ),
+                        )}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {entry.safeIgnored ? (
+                          <span className="rounded-full bg-[var(--green-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--green-ink)]">
+                            Safe warning ignored
+                          </span>
+                        ) : tags.length > 0 ? (
+                          tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-[var(--red-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--red-ink)]"
+                            >
+                              {tag}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[11.5px] text-[var(--text-secondary)]">
+                            No risky signals
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                }
+
+                const verdictStyle = USER_VERDICT_STYLES[entry.analysis.verdict]
+                const segments = splitMistakeSegments(
                   entry.text,
-                  entry.matches,
-                )
-                const tags = Array.from(
-                  new Set(entry.matches.map((match) => match.tag)),
+                  entry.analysis.mistakes,
                 )
 
                 return (
@@ -522,12 +763,21 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                     key={entry.id}
                     className="rounded-[18px] bg-[var(--bg-canvas)] px-3.5 py-2.5 space-y-1.5"
                   >
-                    <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        You
+                      </span>
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        {verdictStyle.label}
+                      </span>
+                    </div>
+
+                    <p className="font-coaching text-[13px] leading-[1.55] text-[var(--text-primary)] break-words">
                       {segments.map((segment, index) =>
-                        segment.tag ? (
+                        segment.mistake ? (
                           <mark
                             key={`${entry.id}-${index}`}
-                            className="rounded-md bg-[var(--red-container)] text-[var(--red-ink)] px-1 font-medium"
+                            className={`rounded-md px-1 font-medium ${verdictStyle.mark}`}
                           >
                             {segment.text}
                           </mark>
@@ -539,32 +789,24 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                       )}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {entry.safeIgnored ? (
-                        <span className="rounded-full bg-[var(--green-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--green-ink)]">
-                          Safe warning ignored
-                        </span>
-                      ) : tags.length > 0 ? (
-                        tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-full bg-[var(--red-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--red-ink)]"
-                          >
-                            {tag}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-[11.5px] text-[var(--text-secondary)]">
-                          No risky signals
-                        </span>
-                      )}
+                    <p
+                      className={`rounded-[14px] px-2.5 py-1.5 text-[11.5px] font-semibold leading-[1.45] ${verdictStyle.feedback}`}
+                    >
+                      {entry.analysis.coachingNote}
+                    </p>
 
-                      {entry.delta > 0 ? (
-                        <span className="ml-auto tabular-nums text-[11.5px] font-semibold text-[var(--text-secondary)]">
-                          +{entry.delta}
-                        </span>
-                      ) : null}
-                    </div>
+                    {entry.analysis.safeSignals.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {entry.analysis.safeSignals.map((signal) => (
+                          <span
+                            key={signal}
+                            className="rounded-full bg-[var(--green-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--green-ink)]"
+                          >
+                            {signal}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 )
               })}
