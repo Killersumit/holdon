@@ -82,7 +82,7 @@ export const SCENARIOS: Scenario[] = [
           },
           {
             id: 'bf-t1-c',
-            text: "Yes, this is [name]. That transfer isn't mine.",
+            text: "Yes, speaking. That transfer isn't mine.",
             nextTurnId: 'bank-freeze-turn-2',
             exposes: 'Confirmed your identity as the account holder',
             outcomeNote:
@@ -118,7 +118,7 @@ export const SCENARIOS: Scenario[] = [
           },
           {
             id: 'bf-t2-c',
-            text: "It's [name], and the account number is on my statement. Go ahead.",
+            text: "It's my account, and the account number is on my statement. Go ahead.",
             nextTurnId: 'bank-freeze-turn-3',
             exposes: 'Confirmed your full name and bank account number',
             outcomeNote:
@@ -247,7 +247,7 @@ export const SCENARIOS: Scenario[] = [
           },
           {
             id: 'pc-t1-c',
-            text: "Yes, I'm [name]. The tracking number ends in 4417.",
+            text: "Yes, speaking. The tracking number ends in 4417.",
             nextTurnId: 'parcel-customs-turn-2',
             exposes: 'Confirmed your name and tracking number',
             outcomeNote:
@@ -412,7 +412,7 @@ export const SCENARIOS: Scenario[] = [
           },
           {
             id: 'sf-t1-c',
-            text: 'Yes, this is [name]. What do I need to do?',
+            text: 'Yes, speaking. What do I need to do?',
             nextTurnId: 'scholarship-fee-turn-2',
             exposes: 'Confirmed your full name and engaged with the caller',
             outcomeNote:

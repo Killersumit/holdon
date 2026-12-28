@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { REPORTING_LINKS } from '../config/app'
 import {
   getBand,
@@ -94,6 +94,7 @@ export function CoachingPanel({
   const [confirmKnownOpen, setConfirmKnownOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
   const [customDraft, setCustomDraft] = useState('')
+  const customReplyRef = useRef<HTMLDivElement | null>(null)
   const band = getBand(riskScore)
   const isHighRisk = riskScore >= 65
   const bandStyle = BAND_STYLES[band]
@@ -105,6 +106,19 @@ export function CoachingPanel({
     setCustomOpen(false)
     setCustomDraft('')
   }, [currentTurn.id, consentState, riskScore])
+
+  useEffect(() => {
+    if (!customOpen) return
+    const node = customReplyRef.current
+    if (!node) return
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    node.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }, [customOpen])
 
   const handleKnownClick = () => {
     if (isHighRisk) {
@@ -187,7 +201,7 @@ export function CoachingPanel({
       </div>
 
       <div
-        className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 py-1 ${
+        className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-1.5 pt-1 pb-4 ${
           callStatus === 'ended' ? '' : 'justify-center'
         }`}
       >
@@ -500,7 +514,7 @@ export function CoachingPanel({
                 </button>
 
                 {customOpen ? (
-                  <div className="mt-2 space-y-2">
+                  <div ref={customReplyRef} className="mt-2 space-y-2 py-1.5">
                     <textarea
                       rows={2}
                       value={customDraft}

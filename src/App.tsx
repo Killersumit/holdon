@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { HONEST_DISCLOSURE } from './config/app'
 import {
   BASE_RISK_SCORE,
   analyzeUserReply,
@@ -12,6 +11,7 @@ import {
 } from './data/scenarios'
 import type { Scenario } from './data/scenarios'
 import { CoachingPanel } from './components/CoachingPanel'
+import { HowItWorksSections } from './components/HowItWorksSections'
 import { LiveTestDrawer } from './components/LiveTestDrawer'
 import { PhoneStage } from './components/PhoneStage'
 import type {
@@ -486,61 +486,7 @@ export default function App() {
         </main>
       </div>
 
-      <section
-        id="how-it-works"
-        aria-labelledby="how-it-works-heading"
-        className="scroll-mt-4 max-w-5xl mx-auto w-full px-4 sm:px-6 pb-16"
-      >
-        <div className="bg-[var(--bg-surface)] rounded-[28px] p-7 sm:p-8">
-          <h2
-            id="how-it-works-heading"
-            className="text-xl font-semibold text-[var(--text-primary)]"
-          >
-            How it works
-          </h2>
-          <div className="font-coaching mt-5 space-y-5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-            <p className="max-w-3xl">{HONEST_DISCLOSURE}</p>
-            <ol className="grid gap-4 md:grid-cols-3">
-              <li className="bg-[var(--bg-pill)] rounded-[20px] p-5">
-                <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[var(--blue-container)] px-2 text-[13px] font-semibold text-[var(--blue-ink)] tabular-nums">
-                  1
-                </span>
-                <h3 className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
-                  Choose a scenario
-                </h3>
-                <p className="mt-1.5">
-                  Pick the call you want to rehearse. Each scenario follows a
-                  scripted conversation with realistic turns.
-                </p>
-              </li>
-              <li className="bg-[var(--bg-pill)] rounded-[20px] p-5">
-                <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[var(--blue-container)] px-2 text-[13px] font-semibold text-[var(--blue-ink)] tabular-nums">
-                  2
-                </span>
-                <h3 className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
-                  Answer the call
-                </h3>
-                <p className="mt-1.5">
-                  Decide whether to analyze the call, then choose how you would
-                  respond at each step.
-                </p>
-              </li>
-              <li className="bg-[var(--bg-pill)] rounded-[20px] p-5">
-                <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[var(--blue-container)] px-2 text-[13px] font-semibold text-[var(--blue-ink)] tabular-nums">
-                  3
-                </span>
-                <h3 className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
-                  Use the live coaching
-                </h3>
-                <p className="mt-1.5">
-                  See risky signals, suggested replies, and quick actions while
-                  local rules score the call on your device.
-                </p>
-              </li>
-            </ol>
-          </div>
-        </div>
-      </section>
+      <HowItWorksSections />
 
       <LiveTestDrawer
         open={liveTestOpen}

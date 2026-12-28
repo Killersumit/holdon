@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { REPORTING_LINKS } from '../config/app'
 import {
   getBand,
@@ -581,6 +581,7 @@ function CompactCallScreen({
   const [confirmKnownOpen, setConfirmKnownOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
   const [customDraft, setCustomDraft] = useState('')
+  const customReplyRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     setOpenDrawer(null)
@@ -588,6 +589,19 @@ function CompactCallScreen({
     setCustomOpen(false)
     setCustomDraft('')
   }, [currentTurn.id, consentState, riskScore])
+
+  useEffect(() => {
+    if (!customOpen) return
+    const node = customReplyRef.current
+    if (!node) return
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    node.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }, [customOpen])
 
   const isActive = callStatus === 'active'
   const isEnded = callStatus === 'ended'
@@ -692,7 +706,7 @@ function CompactCallScreen({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 py-1">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 px-1.5 pt-1 pb-4">
         {isIdle ? (
           <div className="my-auto w-full rounded-[22px] bg-[var(--bg-surface)] p-4 text-center space-y-3">
             <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
@@ -933,7 +947,7 @@ function CompactCallScreen({
               </button>
 
               {customOpen ? (
-                <div className="mt-2 space-y-2">
+                <div ref={customReplyRef} className="mt-2 space-y-2 py-1.5">
                   <textarea
                     rows={2}
                     value={customDraft}
