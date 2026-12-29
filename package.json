@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "benchmark": "node scripts/benchmark-engine.mjs",
+    "benchmark:holdout": "node scripts/benchmark-engine.mjs --holdout",
+    "verify": "node scripts/verify-engine.mjs && node scripts/verify-scenarios.mjs && node scripts/benchmark-engine.mjs"
   },
   "dependencies": {
     "@withicons/react": "0.7.3",

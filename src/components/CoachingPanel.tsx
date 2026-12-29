@@ -413,7 +413,7 @@ export function CoachingPanel({
               Check this call on your device?
             </h3>
             <p className="font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
-              Scripted transcript, live local rule scoring. No audio or text is
+              Scripted English audio, local rule scoring. No audio or text is
               sent to our servers.
             </p>
             <div className="flex flex-wrap items-center gap-2">

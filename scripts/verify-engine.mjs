@@ -610,7 +610,7 @@ check('user reply: combined leak + secrecy is exposed and lists both mistakes', 
 /* -------------------------------------------------------------------------- */
 /* 16. Safe negations never trigger false mistakes                             */
 /* -------------------------------------------------------------------------- */
-check('user reply: safe negations classify as safe with zero false mistakes', () => {
+check('user reply: safe negations classify as safe with no mistake flags on safe negations', () => {
   const safeLines = [
     "I won't share my OTP",
     "I won't give my OTP",

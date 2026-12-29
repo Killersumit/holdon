@@ -247,7 +247,7 @@ for (const scenario of SCENARIOS) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Cumulative engine scoring: Low/Caution → High, zero false skips         */
+/* 5. Cumulative engine scoring: Low/Caution → High, expected turn progression without skipped beats */
 /* -------------------------------------------------------------------------- */
 const trajectories = {}
 

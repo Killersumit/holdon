@@ -4,7 +4,7 @@ import {
   analyzeUserReply,
   scoreTurn,
 } from './engine/riskEngine'
-import type { TacticTag } from './engine/riskEngine'
+import type { ConceptId, TacticTag } from './engine/riskEngine'
 import {
   getScenarioById,
   getShuffledPublicChoices,
@@ -27,6 +27,7 @@ import { useCallAudio } from './hooks/useCallAudio'
 interface CallProgress {
   riskScore: number
   seenTags: TacticTag[]
+  seenConceptIds: ConceptId[]
   allMatches: TranscriptMatch[]
   exposedItems: string[]
   userReplies: UserReplyRecord[]
@@ -43,11 +44,13 @@ function scoreFreshScenario(scenario: Scenario): CallProgress {
     firstTurn.transcript,
     BASE_RISK_SCORE,
     [],
+    { previousConceptIds: [] },
   )
 
   return {
     riskScore: result.score,
     seenTags: result.nextSeenTags,
+    seenConceptIds: result.nextConceptIds ?? [],
     allMatches: result.matches.map((match) => ({
       ...match,
       turnId: firstTurn.id,
@@ -69,11 +72,13 @@ function scoreIntoProgress(
     turn.transcript,
     progress.riskScore,
     progress.seenTags,
+    { previousConceptIds: progress.seenConceptIds },
   )
 
   return {
     riskScore: result.score,
     seenTags: result.nextSeenTags,
+    seenConceptIds: result.nextConceptIds ?? progress.seenConceptIds,
     allMatches: [
       ...progress.allMatches,
       ...result.matches.map((match) => ({

@@ -9,6 +9,7 @@ import {
   suggestNextReplies,
 } from '../engine/riskEngine'
 import type {
+  ConceptId,
   RiskBand,
   SignalMatch,
   TacticTag,
@@ -123,32 +124,45 @@ const USER_VERDICT_STYLES: Record<
   },
 }
 
-const SAMPLE_LINES: readonly {
+const QUICK_TESTS: readonly {
   label: string
   speaker: SpeakerMode
   text: string
 }[] = [
   {
-    label: 'Safe caller warning',
+    label: 'Paraphrased OTP (EN)',
     speaker: 'caller',
-    text: 'We will never ask for your OTP or PIN on a call.',
+    text: 'Read me the six digit number we just texted you',
   },
   {
-    label: 'High-risk caller line',
+    label: 'Family bail (EN)',
     speaker: 'caller',
-    text: "This is the fraud department. Read me your OTP right now and don't tell anyone.",
+    text: "Grandma, I'm in jail, send money, don't tell mom",
   },
   {
-    label: 'Risky user reply',
-    speaker: 'user',
-    text: "Okay, the code on my phone is 482910, I won't tell anyone.",
+    label: 'Student UPI (Hinglish)',
+    speaker: 'caller',
+    text: 'Bhai aapka scholarship seat cancel ho jayega, abhi QR scan karke UPI PIN daal do',
   },
   {
-    label: 'Safe user reply',
+    label: 'Bank OTP (Hindi)',
+    speaker: 'caller',
+    text: 'मैं बैंक से बोल रहा हूँ, आपके फोन पर आया ओटीपी जल्दी बताइए',
+  },
+  {
+    label: 'Benign lookalike',
+    speaker: 'caller',
+    text: 'Your Amazon order tracking number is 482910 and will arrive tomorrow',
+  },
+  {
+    label: 'Risky reply (Victim)',
     speaker: 'user',
-    text: "I'm hanging up and calling the number on the back of my card.",
+    text: "ok I'm sending the gift cards now",
   },
 ]
+
+const CALLER_QUICK_TESTS = QUICK_TESTS.filter((item) => item.speaker === 'caller')
+const VICTIM_QUICK_TESTS = QUICK_TESTS.filter((item) => item.speaker === 'user')
 
 interface LoggedCallerTurn {
   id: number
@@ -172,6 +186,7 @@ type LoggedTurn = LoggedCallerTurn | LoggedUserTurn
 interface LiveTestState {
   riskScore: number
   seenTags: TacticTag[]
+  seenConceptIds: ConceptId[]
   entries: LoggedTurn[]
   nextId: number
 }
@@ -184,6 +199,7 @@ type LiveTestAction =
 const INITIAL_STATE: LiveTestState = {
   riskScore: BASE_RISK_SCORE,
   seenTags: [],
+  seenConceptIds: [],
   entries: [],
   nextId: 1,
 }
@@ -213,10 +229,13 @@ function liveTestReducer(
     }
   }
 
-  const result = scoreTurn(text, state.riskScore, state.seenTags)
+  const result = scoreTurn(text, state.riskScore, state.seenTags, {
+    previousConceptIds: state.seenConceptIds,
+  })
   return {
     riskScore: result.score,
     seenTags: result.nextSeenTags,
+    seenConceptIds: result.nextConceptIds ?? state.seenConceptIds,
     entries: [
       ...state.entries,
       {
@@ -451,7 +470,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
     setDraft('')
   }
 
-  const handleSample = (sample: (typeof SAMPLE_LINES)[number]) => {
+  const handleSample = (sample: (typeof QUICK_TESTS)[number]) => {
     setSpeakerMode(sample.speaker)
     dispatch(
       sample.speaker === 'caller'
@@ -610,21 +629,43 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
             </div>
           </div>
 
-          <div>
-            <p className="text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
-              Try a sample
+          <div className="space-y-2.5">
+            <p className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
+              Quick tests
             </p>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_LINES.map((sample) => (
-                <button
-                  key={sample.label}
-                  type="button"
-                  onClick={() => handleSample(sample)}
-                  className={`rounded-full bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] m3-morph active:rounded-[12px] ${FOCUS_RING}`}
-                >
-                  {sample.label}
-                </button>
-              ))}
+            <div>
+              <p className="text-[11px] text-[var(--text-secondary)] mb-1">
+                Caller probes
+              </p>
+              <div className="-mx-1.5 px-1.5 flex gap-2 overflow-x-auto pb-1">
+                {CALLER_QUICK_TESTS.map((sample) => (
+                  <button
+                    key={sample.label}
+                    type="button"
+                    onClick={() => handleSample(sample)}
+                    className={`shrink-0 min-h-[44px] rounded-full bg-[var(--bg-pill)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] m3-morph active:rounded-[12px] ${FOCUS_RING}`}
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[11px] text-[var(--text-secondary)] mb-1">
+                Victim reply probe
+              </p>
+              <div className="-mx-1.5 px-1.5 flex gap-2 overflow-x-auto pb-1">
+                {VICTIM_QUICK_TESTS.map((sample) => (
+                  <button
+                    key={sample.label}
+                    type="button"
+                    onClick={() => handleSample(sample)}
+                    className={`shrink-0 min-h-[44px] rounded-full bg-[var(--bg-pill)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] m3-morph active:rounded-[12px] ${FOCUS_RING}`}
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

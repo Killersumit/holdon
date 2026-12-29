@@ -49,11 +49,11 @@ const CALL_STEPS = [
     ),
   },
   {
-    title: 'Live pause analysis',
+    title: 'Pause, then analyze',
     body: (
       <>
-        Local rules flag Authority, Urgency, Isolation, and Info harvesting the
-        moment the caller pauses.
+        Local rules flag Authority, Urgency, Isolation, and Info harvesting in
+        each scripted caller turn.
       </>
     ),
   },
@@ -62,8 +62,8 @@ const CALL_STEPS = [
     body: (
       <>
         Analyzes both what the caller says and what you reply. It catches
-        accidental OTP or card leaks and secrecy promises in real time, then
-        suggests calm pushback.
+        accidental OTP or card leaks and secrecy promises, then suggests calm
+        pushback.
       </>
     ),
   },
@@ -101,7 +101,7 @@ const MOBILE_STAGES = [
     icon: 'mic' as IconName,
     stage: 'Stage 1',
     title: 'On-device speech-to-text',
-    body: 'Lightweight local models like Whisper-tiny or Moonshine ONNX turn call audio into text on the phone.',
+    body: 'A future native app could use lightweight local models like Whisper-tiny or Moonshine ONNX to turn call audio into text on the phone.',
   },
   {
     icon: 'shield' as IconName,
@@ -113,7 +113,7 @@ const MOBILE_STAGES = [
     icon: 'smartphone' as IconName,
     stage: 'Stage 3',
     title: 'Calm in-call overlay',
-    body: 'A quiet card shows risk and next steps over the call screen. Zero cloud servers, private by design.',
+    body: 'In a future native app, a quiet card could show risk and next steps over the call screen. Zero cloud servers, private by design.',
   },
 ]
 
@@ -132,8 +132,8 @@ export function HowItWorksSections() {
           How it works
         </h2>
         <p className="mt-2 max-w-2xl font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
-          The full flow, from the first privacy question to recovery after the
-          call.
+          A browser-only 2-way scam-call practice simulator for students and
+          families—rehearse the pressure call before it happens.
         </p>
       </div>
 
@@ -143,22 +143,23 @@ export function HowItWorksSections() {
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
               <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Spam caller ID has a blind spot
+                Practice before the real call
               </h4>
               <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                It can only block numbers that are already known. Once you pick
-                up an unknown call, nothing warns you while a scammer uses
-                panic, urgency, or fake authority.
+                Scam callers rehearse their pressure lines. HoldOn lets students
+                rehearse scholarship, fee, bank, and parcel pressure calls
+                themselves, before a real scam call ever happens.
               </p>
             </div>
             <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
               <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Built for people who freeze under pressure
+                Safe drills for students and family
               </h4>
               <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                Older relatives and students are often targeted because pressure
-                makes it hard to think clearly. HoldOn offers a calm, simple
-                next step during the call.
+                Run practice drills with parents and grandparents and watch both
+                the caller&apos;s tactics and your own replies. Pressure makes it
+                hard to think clearly, so the goal is to rehearse a calm next
+                step together.
               </p>
             </div>
           </div>
@@ -189,17 +190,20 @@ export function HowItWorksSections() {
         <article className="bg-[var(--bg-surface)] rounded-[28px] p-6 sm:p-8">
           <CardHeading
             icon="smartphone"
-            title="From browser prototype to real mobile app"
+            title="What runs in your browser today"
           />
           <p className="mt-4 max-w-3xl font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
-            This site is a{' '}
+            HoldOn is a{' '}
             <span className="font-semibold text-[var(--text-primary)]">
-              zero-install interactive prototype
-            </span>{' '}
-            of the HoldOn mobile app. Browsers cannot tap live cellular calls,
-            so this prototype plays scripted calls and scores the transcript
-            locally on your device. On a phone, the same coaching engine is
-            designed to work inside the real call screen.
+              browser-only 2-way scam-call practice simulator
+            </span>
+            . Browsers cannot intercept cellular phone audio, so it plays 3
+            scripted English audio drills and scores caller lines and your
+            replies locally in your browser—zero backend and zero cloud AI
+            calls. The Live Test drawer analyzes English, Hinglish, and
+            Devanagari Hindi text locally in your browser. On a future phone
+            app, the same coaching engine could work inside the real call
+            screen.
           </p>
           <h4 className="mt-6 text-[11.5px] font-semibold text-[var(--text-secondary)]">
             Native Android and iOS vision
@@ -238,9 +242,10 @@ export function HowItWorksSections() {
               </h4>
               <ScopeList
                 items={[
-                  '3 branching voice scenarios with 12 scripted turns',
-                  'Real-time 2-way text scoring and a fail-closed local mic test',
+                  'Browser-only 2-way practice simulator with 3 branching English audio drills (12 scripted turns)',
+                  'Live Test analyzes English, Hinglish, and Devanagari Hindi locally in your browser — zero backend or cloud AI calls',
                   'Exposure-aware post-call breakdown with reporting links',
+                  'The 3 scripted audio drills are English-only; Hinglish and Devanagari Hindi work in Live Test text input',
                 ]}
               />
             </div>
@@ -250,8 +255,8 @@ export function HowItWorksSections() {
               </h4>
               <ScopeList
                 items={[
-                  'OS call-screening integration for live cellular calls',
-                  'Bundled on-device speech-to-text models',
+                  'Future OS call-screening integration for live cellular calls',
+                  'Future bundled on-device speech-to-text models',
                   'Family safe-word card for household check-ins',
                 ]}
               />
@@ -260,6 +265,81 @@ export function HowItWorksSections() {
           <p className="mt-5 bg-[var(--bg-canvas)] rounded-[20px] px-5 py-4 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
             {HONEST_DISCLOSURE}
           </p>
+        </article>
+
+        <article className="bg-[var(--bg-surface)] rounded-[28px] p-6 sm:p-8">
+          <CardHeading icon="shieldAlert" title="Measured accuracy & known limits" />
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
+              <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                200-case dev suite
+              </h4>
+              <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                100 scams, 40 replies, and 60 tricky benigns. Calibrated from{' '}
+                <span className="tabular-nums">79%</span> to{' '}
+                <span className="tabular-nums">100%</span> caller recall and{' '}
+                <span className="tabular-nums">20%</span> to{' '}
+                <span className="tabular-nums">0%</span> false alarms (
+                <code className="font-coaching text-[14px]">npm run benchmark</code>
+                ).
+              </p>
+            </div>
+            <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
+              <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                40-case unseen blind holdout
+              </h4>
+              <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                Zero tuning. <span className="tabular-nums">80%</span> caller
+                recall (<span className="tabular-nums">16/20</span>),{' '}
+                <span className="tabular-nums">20%</span> caller false alarms (
+                <span className="tabular-nums">2/10</span>),{' '}
+                <span className="tabular-nums">100%</span> victim leak catch (
+                <span className="tabular-nums">3/3</span>), and{' '}
+                <span className="tabular-nums">0%</span> victim false alarms (
+                <span className="tabular-nums">0/3</span>) (
+                <code className="font-coaching text-[14px]">
+                  npm run benchmark:holdout
+                </code>
+                ).
+              </p>
+            </div>
+          </div>
+          <h4 className="mt-6 text-[15px] font-semibold text-[var(--text-primary)]">
+            Known limitations
+          </h4>
+          <div className="mt-3 grid gap-4 md:grid-cols-3">
+            <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
+              <h5 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Practice simulator, not a live call tap
+              </h5>
+              <p className="mt-1.5 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                Web browsers cannot intercept cellular phone audio. HoldOn is
+                built for pre-call practice and family drills, not silent
+                background call monitoring.
+              </p>
+            </div>
+            <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
+              <h5 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Deterministic rules have edges
+              </h5>
+              <p className="mt-1.5 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                Because there is zero cloud LLM, rare idioms (for example
+                &ldquo;won&apos;t breathe a word&rdquo; or Hindi/Hinglish
+                word-digits like &ldquo;chhe number&rdquo;) can slip through,
+                and conditional delivery PIN notices (for example Swiggy
+                food-drop reminders) can still trigger caution alerts.
+              </p>
+            </div>
+            <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
+              <h5 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Audio vs. text languages
+              </h5>
+              <p className="mt-1.5 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                Bundled voice drills are currently English-only. Hinglish and
+                Devanagari Hindi work in Live Test text input.
+              </p>
+            </div>
+          </div>
         </article>
       </div>
     </section>
