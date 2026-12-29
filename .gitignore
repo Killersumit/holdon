@@ -27,3 +27,6 @@ models/
 *.bin
 *.safetensors
 *.gguf
+
+# Demo studio (local video builds — never commit)
+demo-studio/
