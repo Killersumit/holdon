@@ -30,3 +30,6 @@ models/
 
 # Demo studio (local video builds — never commit; includes local fonts, preflight sheets, and renders)
 demo-studio/
+*.mp4
+*.mov
+*.webm

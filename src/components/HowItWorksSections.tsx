@@ -117,7 +117,11 @@ const MOBILE_STAGES = [
   },
 ]
 
-export function HowItWorksSections() {
+interface HowItWorksSectionsProps {
+  onNavigate: (to: '/' | '/limitations') => void
+}
+
+export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
   return (
     <section
       id="how-it-works"
@@ -339,6 +343,18 @@ export function HowItWorksSections() {
                 Devanagari Hindi work in Live Test text input.
               </p>
             </div>
+          </div>
+          <div className="mt-6">
+            <a
+              href="/limitations"
+              onClick={(event) => {
+                event.preventDefault()
+                onNavigate('/limitations')
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full m3-morph active:rounded-[14px] bg-[var(--blue-container)] text-[var(--blue-ink)] hover:bg-[var(--blue-solid)] hover:text-[var(--blue-solid-ink)] text-[13px] font-semibold ${FOCUS_RING}`}
+            >
+              View full limitations &amp; blind holdout
+            </a>
           </div>
         </article>
       </div>

@@ -20,6 +20,7 @@ export interface TopBarProps {
   onOpenLiveTest: () => void
   onResetCall: () => void
   onOpenHowItWorks: () => void
+  onNavigate: (to: '/' | '/limitations') => void
 }
 
 export function TopBar({
@@ -28,6 +29,7 @@ export function TopBar({
   onOpenLiveTest,
   onResetCall,
   onOpenHowItWorks,
+  onNavigate,
 }: TopBarProps) {
   const { theme, toggleTheme } = useTheme()
   const [openPopover, setOpenPopover] = useState<OpenPopover>(null)
@@ -77,12 +79,17 @@ export function TopBar({
 
   return (
     <header className="relative z-20 h-12 max-w-5xl mx-auto w-full px-4 sm:px-6 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 min-w-0">
+      <button
+        type="button"
+        onClick={() => onNavigate('/')}
+        aria-label="HoldOn home"
+        className={`flex items-center gap-2 min-w-0 rounded-full pr-2 cursor-pointer ${FOCUS_RING}`}
+      >
         <HoldOnLogo className="w-7 h-7 shrink-0" />
         <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] truncate min-w-0">
           {APP_NAME}
         </span>
-      </div>
+      </button>
 
       <div
         ref={controlsRef}
@@ -223,6 +230,17 @@ export function TopBar({
                 className={`${popoverItemClass} text-[var(--text-primary)] hover:bg-[var(--bg-pill)]`}
               >
                 How it works
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenPopover(null)
+                  onNavigate('/limitations')
+                }}
+                className={`${popoverItemClass} text-[var(--text-primary)] hover:bg-[var(--bg-pill)]`}
+              >
+                Limitations
               </button>
             </div>
           ) : null}

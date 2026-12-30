@@ -2,6 +2,7 @@
   "name": "holdon",
   "private": true,
   "version": "0.1.0",
+  "description": "Zero-login, browser-only 2-way scam-call practice simulator for students and families. Local deterministic TypeScript rules, no backend, no cloud AI.",
   "type": "module",
   "scripts": {
     "dev": "vite",

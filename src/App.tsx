@@ -12,6 +12,7 @@ import {
 import type { Scenario } from './data/scenarios'
 import { CoachingPanel } from './components/CoachingPanel'
 import { HowItWorksSections } from './components/HowItWorksSections'
+import { LimitationsPage } from './components/LimitationsPage'
 import { LiveTestDrawer } from './components/LiveTestDrawer'
 import { PhoneStage } from './components/PhoneStage'
 import type {
@@ -34,6 +35,16 @@ interface CallProgress {
   visitedTurnIds: string[]
   lastOutcomeNote?: string
   endedSafely?: boolean
+}
+
+type Route = '/' | '/limitations'
+
+function readRoute(): Route {
+  if (typeof window === 'undefined') return '/'
+  const pathname = window.location.pathname
+  return pathname === '/limitations' || pathname === '/limitations/'
+    ? '/limitations'
+    : '/'
 }
 
 function scoreFreshScenario(scenario: Scenario): CallProgress {
@@ -96,6 +107,7 @@ function scoreIntoProgress(
 }
 
 export default function App() {
+  const [route, setRoute] = useState<Route>(readRoute)
   const [scenarioId, setScenarioId] = useState<Scenario['id']>('bank-freeze')
   const scenario = useMemo(() => getScenarioById(scenarioId), [scenarioId])
 
@@ -166,6 +178,26 @@ export default function App() {
     }, 1000)
     return () => window.clearInterval(intervalId)
   }, [callStatus])
+
+  useEffect(() => {
+    const handlePopState = () => setRoute(readRoute())
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const navigateTo = useCallback((to: Route) => {
+    if (window.location.pathname !== to) {
+      window.history.pushState({}, '', to)
+    }
+    setRoute(to)
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    window.scrollTo({
+      top: 0,
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    })
+  }, [])
 
   const handleSelectScenario = (nextScenarioId: Scenario['id']) => {
     if (nextScenarioId === scenarioId) return
@@ -366,29 +398,51 @@ export default function App() {
   }
 
   const handleOpenHowItWorks = () => {
-    const target = document.getElementById('how-it-works')
-    if (!target) return
-    const reduceMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches
-    target.scrollIntoView({
-      behavior: reduceMotion ? 'auto' : 'smooth',
-      block: 'start',
-    })
+    const scrollToSection = () => {
+      const target = document.getElementById('how-it-works')
+      if (!target) return
+      const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches
+      target.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    }
+
+    if (route !== '/') {
+      navigateTo('/')
+      window.setTimeout(scrollToSection, 120)
+      return
+    }
+
+    scrollToSection()
   }
+
+  const topBar = (
+    <TopBar
+      selectedScenarioId={scenarioId}
+      onSelectScenario={handleSelectScenario}
+      onOpenLiveTest={handleOpenLiveTest}
+      onResetCall={handleResetCall}
+      onOpenHowItWorks={handleOpenHowItWorks}
+      onNavigate={navigateTo}
+    />
+  )
 
   return (
     <div className="bg-[var(--bg-canvas)] text-[var(--text-primary)] min-h-dvh flex flex-col">
-      <div className="min-h-[100dvh] flex flex-col">
-        <TopBar
-          selectedScenarioId={scenarioId}
-          onSelectScenario={handleSelectScenario}
-          onOpenLiveTest={handleOpenLiveTest}
-          onResetCall={handleResetCall}
-          onOpenHowItWorks={handleOpenHowItWorks}
-        />
+      {route === '/limitations' ? (
+        <>
+          {topBar}
+          <LimitationsPage onNavigate={navigateTo} />
+        </>
+      ) : (
+        <>
+          <div className="min-h-[100dvh] flex flex-col">
+            {topBar}
 
-        <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-2 flex-1 flex items-center justify-center">
+            <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-2 flex-1 flex items-center justify-center">
           <div
             className={`w-full flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 lg:h-[min(610px,calc(100dvh-64px))] lg:min-h-[530px] transition-[gap] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
               mobilePreview ? 'lg:gap-0' : 'lg:gap-8'
@@ -488,10 +542,12 @@ export default function App() {
               />
             </div>
           </div>
-        </main>
-      </div>
+            </main>
+          </div>
 
-      <HowItWorksSections />
+          <HowItWorksSections onNavigate={navigateTo} />
+        </>
+      )}
 
       <LiveTestDrawer
         open={liveTestOpen}
