@@ -28,5 +28,5 @@ models/
 *.safetensors
 *.gguf
 
-# Demo studio (local video builds — never commit)
+# Demo studio (local video builds — never commit; includes local fonts, preflight sheets, and renders)
 demo-studio/
