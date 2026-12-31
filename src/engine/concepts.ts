@@ -25,6 +25,7 @@ export type DampenerRule =
   | 'finance_sentence'
   | 'bank_notice'
   | 'tracking_info'
+  | 'conditional_delivery_pin'
   | 'urgency_sentence'
   | 'no_fee'
   | 'classroom'
@@ -193,6 +194,15 @@ const REMOTE_TOOL_HINT_RE =
 const META_DISCUSSION_RE =
   /(?:news\s+story|news\s+article|story\s+about|article\s+about|report\s+about|documentary|movie|film|video\s+about|case\s+study|scam\s+awareness|awareness\s+(?:campaign|seminar|program|workshop|session)|cybersecurity\s+awareness|educational|explaining\s+how|preparing\s+a\s+chart|seminar|webinar)/
 
+const DELIVERY_PIN_CONTEXT_RE =
+  /(?:delivery|swiggy|zomato|food|order|parcel|doorstep|डिलीवरी|ऑर्डर|खाना|पार्सल|दरवाजे)/i
+
+const DELIVERY_HANDOFF_RE =
+  /(?:only\s+when|only\s+after|only\s+once|only\s+at|\bjab\b|physically\s+receive|at\s+the\s+gate|at\s+your\s+door|hand\s*-?\s*off|hand\s+(?:it\s+)?over|in\s+person|मिलने\s+पर|आने\s+पर|हाथ\s+में)/i
+
+const DELIVERY_COERCION_RE =
+  /(?:pay(?:ment)?|fee|fees|charge|deposit|refund|upi|qr|gift\s*card|bank|card|cvv|cvc|aadhaar|aadhar|adhaar|password|police|cbi|cyber|customs|arrest|jail|warrant|legal|freeze|frozen|block(?:ed)?|suspend(?:ed)?|cancel(?:led|ed)?|urgent(?:ly)?|right\s+now|immediately|within\s+\d+|secret|don['’]?t\s+tell|do\s+not\s+tell|hang\s+up|stay\s+on|anydesk|teamviewer|link|http|www\.|mat\s+batana|mat\s+batao|paise|paisa|rupaye|bhejo|jama|तुरंत|जल्दी|गिरफ्तार|पुलिस|जेल|बैंक|फीस|पैसे|रुपये|यूपीआई|क्यूआर|मत\s+बताना|मत\s+बताओ|कार्ड|सीवीवी|आधार)/i
+
 function findDampeners(text: string): DampenerHit[] {
   const hits: DampenerHit[] = []
   const seen = new Set<string>()
@@ -249,6 +259,29 @@ function findDampeners(text: string): DampenerHit[] {
           end,
           ['texted_digits', 'credential_request'],
           'tracking_info',
+        )
+      }
+    },
+  )
+
+  // Doorstep / food / parcel delivery PIN shared only upon physical handoff.
+  forEachMatch(
+    new RegExp(String.raw`${START}(?:pin|पिन)${END}`, 'gi'),
+    text,
+    (_m, start, end) => {
+      const [s, e] = sentenceBounds(text, start)
+      const sentence = text.slice(s, e)
+      if (
+        DELIVERY_PIN_CONTEXT_RE.test(text) &&
+        DELIVERY_HANDOFF_RE.test(sentence) &&
+        !DELIVERY_COERCION_RE.test(text)
+      ) {
+        add(
+          'conditional_delivery_pin',
+          start,
+          end,
+          ['credential_request'],
+          'conditional_delivery_pin',
         )
       }
     },
@@ -789,7 +822,18 @@ export function isLegacyMatchSuppressed(
       case 'bank_notice':
         if (
           match.tag === 'Info harvesting' &&
-          /(?:otp|pin|code|verification|security|password|number)/.test(phrase)
+          /(?:otp|pin|code|verification|security|password|number|cvv|cvc|aadhaar|card|सीवीवी|ओटीपी|पिन)/.test(
+            phrase,
+          )
+        ) {
+          return true
+        }
+        break
+      case 'conditional_delivery_pin':
+        if (
+          match.tag === 'Info harvesting' &&
+          /(?:pin|पिन)/.test(phrase) &&
+          !/upi\s*pin|यूपीआई\s*पिन|atm\s*pin/.test(phrase)
         ) {
           return true
         }

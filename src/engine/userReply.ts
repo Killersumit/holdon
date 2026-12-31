@@ -107,7 +107,7 @@ const USER_ISOLATION_PATTERNS: readonly RegExp[] = [
   /\b(?:i\s+)?(?:won't|will\s+not)\s+hang\s+up\b/gi,
   /(?:main|mai|mein)?\s*(?:kisi\s+ko|kisiko|ghar\s+walon\s+ko|mummy\s+ko|papa\s+ko|family\s+ko|bhai\s+ko|behen\s+ko)\s*(?:nahi|nahin|नहीं|न)\s*(?:bataunga|bataungi|bat\s+raha\s+hoon|bat\s+rahi\s+hoon|बताऊंगा|बताऊँगा|बताऊंगी|बता\s+दूंगा|बता\s+दूँगा)/gi,
   /(?:main|mai|mein)?\s*(?:raaz|secret|baat|बात|राज)\s*(?:apne\s+beech|hamare\s+beech|अपने\s+बीच|हमारे\s+बीच)\s*(?:rakhunga|rakhungi|rakhna|रखूंगा|रखूँगा|रखूंगी|रखना)/gi,
-  /(?:phone|call|फोन|कॉल)\s+(?:nahi|nahin|नहीं|न)\s*(?:rakhunga|rakhungi|rakhna|rahoonga|रखूंगा|रखूँगा|रखूंगी|रखना)/gi,
+  /(?:phone|call|फोन|कॉल)\s+(?:nahi|nahin|नहीं|न)\s*(?:rakhunga|rakhungi|rakhna|rahoonga|rakh\b|रखूंगा|रखूँगा|रखूंगी|रखना)|फोन\s+मत\s+रखो|कॉल\s+मत\s+काटो/gi,
   /(?:line|call|लाइन|कॉल)\s*(?:par|pe|पर)\s*(?:rahunga|rahoonga|rahi\s+rahungi|rahoongi|रहूंगा|रहूँगा|रहूंगी)/gi,
   /(?:main|mai)\s+(?:aapki|aap\s+ki|tumhari|आपकी)\s*(?:baat|बात)\s*(?:manunga|manungi|maanunga|मानूंगा|मानूँगा|मानूंगी)/gi,
 ]

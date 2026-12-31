@@ -60,6 +60,7 @@ export type TurnScoreResult = {
   nextConceptIds?: ConceptId[]
   language?: LanguageTag
   dampened?: boolean
+  ml?: { signal: number; cues: string[]; applied: boolean; bump: number }
 }
 
 export type EngineContext = {

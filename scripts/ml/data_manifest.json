@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "split_ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "min_window_chars": 25,
+  "normalization": "NFKC + collapse whitespace + strip; scam-dialogue caller-only turns with speaker prefixes stripped",
+  "sources": [
+    {
+      "name": "scam-dialogue",
+      "filename": "scam-dialogue_all.csv",
+      "url": "https://huggingface.co/datasets/BothBosu/scam-dialogue/resolve/main/scam-dialogue_all.csv",
+      "license": "Apache-2.0",
+      "raw_sha256": "fe8a8fa0aa2b8afb0b0a672fb7f9739b323cb6dd12064f786a68c2a1f49a4e0b",
+      "raw_bytes": 2267350,
+      "raw_rows": 1600,
+      "dropped_empty_or_invalid": 0,
+      "dropped_duplicates": 7,
+      "dropped_label_conflicts": 0,
+      "deduplicated_rows": 1593,
+      "label_counts": {
+        "total": 1593,
+        "benign_0": 794,
+        "scam_1": 799
+      },
+      "type_counts": {
+        "0:delivery": 200,
+        "0:insurance": 200,
+        "0:telemarketing": 200,
+        "0:wrong": 194,
+        "1:refund": 200,
+        "1:reward": 199,
+        "1:ssn": 200,
+        "1:support": 200
+      },
+      "dialogue_level_splits": {
+        "train": {
+          "total": 1115,
+          "benign_0": 556,
+          "scam_1": 559
+        },
+        "val": {
+          "total": 239,
+          "benign_0": 119,
+          "scam_1": 120
+        },
+        "test": {
+          "total": 239,
+          "benign_0": 119,
+          "scam_1": 120
+        }
+      },
+      "emitted_windows_before_collision_filter": {
+        "train": 6723,
+        "val": 1444
+      }
+    },
+    {
+      "name": "india-spam-sms",
+      "filename": "spam_ham_india.csv",
+      "url": "https://raw.githubusercontent.com/junioralive/india-spam-sms-classification/main/dataset/spam_ham_india.csv",
+      "license": "MIT",
+      "raw_sha256": "e6a28126d1c4ec9d805a10cd89f2de2bb63650532102e9f35ab05c909c3a79f3",
+      "raw_bytes": 238896,
+      "raw_rows": 2267,
+      "dropped_empty_or_invalid": 0,
+      "dropped_duplicates": 204,
+      "dropped_label_conflicts": 0,
+      "deduplicated_rows": 2063,
+      "label_counts": {
+        "total": 2063,
+        "benign_0": 1327,
+        "scam_1": 736
+      },
+      "record_level_splits": {
+        "train": {
+          "total": 1445,
+          "benign_0": 929,
+          "scam_1": 516
+        },
+        "val": {
+          "total": 309,
+          "benign_0": 199,
+          "scam_1": 110
+        },
+        "test": {
+          "total": 309,
+          "benign_0": 199,
+          "scam_1": 110
+        }
+      }
+    }
+  ],
+  "boilerplate_window_collision_filter": {
+    "dropped_train_window_collisions": 154,
+    "dropped_val_window_collisions": 60,
+    "dropped_test_turn_collisions": 51,
+    "unique_colliding_train_test": 34,
+    "unique_colliding_val_test": 19,
+    "unique_colliding_train_val": 46
+  },
+  "splits": {
+    "train.jsonl": {
+      "total": 9129,
+      "benign_0": 3871,
+      "scam_1": 5258,
+      "by_source": {
+        "india-spam-sms": {
+          "total": 1445,
+          "benign_0": 929,
+          "scam_1": 516
+        },
+        "scam-dialogue": {
+          "total": 7684,
+          "benign_0": 2942,
+          "scam_1": 4742
+        }
+      },
+      "unique_groups": 2560
+    },
+    "val.jsonl": {
+      "total": 1932,
+      "benign_0": 826,
+      "scam_1": 1106,
+      "by_source": {
+        "india-spam-sms": {
+          "total": 309,
+          "benign_0": 199,
+          "scam_1": 110
+        },
+        "scam-dialogue": {
+          "total": 1623,
+          "benign_0": 627,
+          "scam_1": 996
+        }
+      },
+      "unique_groups": 548
+    },
+    "test_scam_dialogue.jsonl": {
+      "total": 239,
+      "benign_0": 119,
+      "scam_1": 120,
+      "by_source": {
+        "scam-dialogue": {
+          "total": 239,
+          "benign_0": 119,
+          "scam_1": 120
+        }
+      },
+      "unique_groups": 239
+    },
+    "test_scam_dialogue_turns.jsonl": {
+      "total": 865,
+      "benign_0": 322,
+      "scam_1": 543,
+      "by_source": {
+        "scam-dialogue": {
+          "total": 865,
+          "benign_0": 322,
+          "scam_1": 543
+        }
+      },
+      "unique_groups": 238
+    },
+    "test_india_sms.jsonl": {
+      "total": 309,
+      "benign_0": 199,
+      "scam_1": 110,
+      "by_source": {
+        "india-spam-sms": {
+          "total": 309,
+          "benign_0": 199,
+          "scam_1": 110
+        }
+      },
+      "unique_groups": 309
+    }
+  },
+  "leakage_checks": {
+    "train_vs_val_group_and_text_overlap": 0,
+    "train_vs_test_group_and_text_overlap": 0,
+    "val_vs_test_group_and_text_overlap": 0,
+    "speaker_prefix_leaks": 0
+  }
+}

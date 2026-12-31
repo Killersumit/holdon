@@ -31,6 +31,7 @@ import {
   isLegacyMatchSuppressed,
 } from './concepts.ts'
 import type { EngineConceptSignal } from './concepts.ts'
+import { classifyCallerText } from './mlClassifier.ts'
 
 export const BASE_RISK_SCORE = 5
 export const MAX_RISK_SCORE = 99
@@ -158,9 +159,9 @@ type CandidateMatch = SignalMatch & { order: number }
 
 function getSentenceBounds(text: string, index: number): [number, number] {
   let start = index
-  while (start > 0 && !/[.!?]/.test(text[start - 1])) start -= 1
+  while (start > 0 && !/[.!?।\n]/.test(text[start - 1])) start -= 1
   let end = index
-  while (end < text.length && !/[.!?]/.test(text[end])) end += 1
+  while (end < text.length && !/[.!?।\n]/.test(text[end])) end += 1
   return [start, end]
 }
 
@@ -366,12 +367,16 @@ function computeSynergy(
 /* Public scoring                                                             */
 /* -------------------------------------------------------------------------- */
 
-export function scoreTurn(
+function scoreTurnInternal(
   text: string,
-  previousScore = BASE_RISK_SCORE,
-  seenTags: TacticTag[] = [],
-  context: EngineContext = {},
+  previousScore: number,
+  seenTags: TacticTag[],
+  context: EngineContext,
+  useMl: boolean,
 ): TurnScoreResult {
+  const safePreviousScore = Number.isFinite(previousScore)
+    ? previousScore
+    : BASE_RISK_SCORE
   const normalized = normalizeForMatching(text)
   const { masked, safeIgnored } = maskCallerSafeClauses(normalized)
   const language: LanguageTag = detectLanguage(text)
@@ -466,7 +471,7 @@ export function scoreTurn(
 
   const baseScore = Math.min(
     MAX_RISK_SCORE,
-    Math.max(BASE_RISK_SCORE, previousScore + tagDelta),
+    Math.max(BASE_RISK_SCORE, safePreviousScore + tagDelta),
   )
 
   const currentConceptIds = new Set<ConceptId>()
@@ -480,10 +485,40 @@ export function scoreTurn(
       : computeSynergy(currentConceptIds, allConceptIds, baseScore)
   const synergy = baseScore >= 65 ? 0 : rawSynergy
 
-  const delta = tagDelta + synergy
+  const deltaLayer1 = tagDelta + synergy
+  let mlResult: ReturnType<typeof classifyCallerText> | undefined
+  let mlBump = 0
+  let mlApplied = false
+
+  if (useMl) {
+    mlResult = classifyCallerText(text)
+    const benignGuarded =
+      (safeIgnored && matches.length === 0) ||
+      (dampeners.length > 0 && activeConcepts.length === 0 && legacyKept.length === 0)
+    const isShortGreeting = text.trim().length < 20
+    const layer1Empty = matches.length === 0 && activeConcepts.length === 0
+    if (!benignGuarded && !isShortGreeting && baseScore < 65) {
+      if (layer1Empty) {
+        if (mlResult.strong) {
+          mlBump = 25
+          mlApplied = true
+        }
+      } else if (baseScore >= 15) {
+        if (mlResult.strong) {
+          mlBump = 20
+          mlApplied = true
+        } else if (mlResult.triggered && baseScore >= 20) {
+          mlBump = 15
+          mlApplied = true
+        }
+      }
+    }
+  }
+
+  const delta = deltaLayer1 + mlBump
   const score = Math.min(
     MAX_RISK_SCORE,
-    Math.max(BASE_RISK_SCORE, previousScore + tagDelta + synergy),
+    Math.max(BASE_RISK_SCORE, safePreviousScore + tagDelta + synergy + mlBump),
   )
 
   const nextConceptIds: ConceptId[] = []
@@ -511,7 +546,36 @@ export function scoreTurn(
     nextConceptIds,
     language,
     dampened: dampeners.length > 0,
+    ...(mlResult
+      ? {
+          ml: {
+            signal: Number(mlResult.signal.toFixed(6)),
+            cues: mlResult.topCues.map((c) => c.cue),
+            applied: mlApplied,
+            bump: mlBump,
+          },
+        }
+      : {}),
   }
+}
+
+export function scoreTurn(
+  text: string,
+  previousScore = BASE_RISK_SCORE,
+  seenTags: TacticTag[] = [],
+  context: EngineContext = {},
+): TurnScoreResult {
+  return scoreTurnInternal(text, previousScore, seenTags, context, true)
+}
+
+/** Internal helper for Rules-Only ablation comparisons. */
+export function scoreTurnRulesOnly(
+  text: string,
+  previousScore = BASE_RISK_SCORE,
+  seenTags: TacticTag[] = [],
+  context: EngineContext = {},
+): TurnScoreResult {
+  return scoreTurnInternal(text, previousScore, seenTags, context, false)
 }
 
 /* -------------------------------------------------------------------------- */

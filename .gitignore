@@ -21,6 +21,7 @@ tmp/
 # Local TTS / ML model artifacts
 # (the 12 shipped scenario clips in public/audio/ are tracked on purpose)
 models/
+scripts/ml/data/
 *.onnx
 *.pt
 *.pth

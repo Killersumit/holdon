@@ -193,14 +193,16 @@ check('repeat tags add +5 and score clamps to 99', () => {
 check('a tag matched many times in one turn is still scored once', () => {
   const text = 'Read me your OTP, then your PIN, then your CVV.'
   const result = scoreTurn(text)
+  const mlBump = result.ml?.bump ?? 0
 
   assert.equal(result.matches.length, 3)
   assert.ok(result.matches.every((match) => match.tag === 'Info harvesting'))
   assert.ok(result.matches.every((match) => match.isRepeat === false))
   assert.ok(result.matches.every((match) => match.points === 30))
-  assert.equal(result.delta, 30)
-  assert.equal(result.score, 35)
-  assert.equal(result.band, 'Caution')
+  assert.equal(result.delta - mlBump, 30)
+  assert.ok([0, 15, 20].includes(mlBump), `unexpected ml.bump: ${mlBump}`)
+  assert.equal(result.score, 5 + result.delta)
+  assert.equal(result.band, getBand(result.score))
   assert.deepEqual(result.nextSeenTags, ['Info harvesting'])
 })
 
@@ -264,19 +266,23 @@ check('safe clause masks only itself, not the rest of the turn', () => {
 /* -------------------------------------------------------------------------- */
 check('overlapping spans are deduplicated and sorted by start', () => {
   const gift = scoreTurn('Send me the gift card number.')
+  const giftMlBump = gift.ml?.bump ?? 0
   assert.equal(gift.matches.length, 1)
   assert.equal(gift.matches[0].phrase, 'gift card')
   assert.equal(gift.matches[0].start, 'Send me the '.length)
   assert.equal(gift.matches[0].end, 'Send me the '.length + 'gift card'.length)
-  assert.equal(gift.delta, 30)
+  assert.equal(gift.delta - giftMlBump, 30)
+  assert.ok([0, 15, 20].includes(giftMlBump), `unexpected ml.bump: ${giftMlBump}`)
   assertHighlightsReconstruct('Send me the gift card number.', gift.matches)
 
   const bankText = 'This is the bank fraud department.'
   const bank = scoreTurn(bankText)
+  const bankMlBump = bank.ml?.bump ?? 0
   assert.equal(bank.matches.length, 1)
   assert.equal(bank.matches[0].phrase, 'bank fraud department')
   assert.equal(bank.matches[0].tag, 'Authority')
-  assert.equal(bank.delta, 10)
+  assert.equal(bank.delta - bankMlBump, 10)
+  assert.ok([0, 20].includes(bankMlBump), `unexpected ml.bump: ${bankMlBump}`)
   assertHighlightsReconstruct(bankText, bank.matches)
 })
 
@@ -286,11 +292,13 @@ check('overlapping spans are deduplicated and sorted by start', () => {
 check('case-insensitive + curly apostrophe + credential list', () => {
   const text = 'DON’T HANG UP! Give me the one-time passcode, CVV, and Aadhaar.'
   const result = scoreTurn(text)
+  const mlBump = result.ml?.bump ?? 0
 
   assert.equal(result.safeIgnored, false)
-  assert.equal(result.delta, 20 + 30)
-  assert.equal(result.score, 55)
-  assert.equal(result.band, 'Caution')
+  assert.equal(result.delta - mlBump, 20 + 30)
+  assert.ok([0, 15, 20].includes(mlBump), `unexpected ml.bump: ${mlBump}`)
+  assert.equal(result.score, 5 + result.delta)
+  assert.equal(result.band, getBand(result.score))
   assert.deepEqual(
     result.matches.map((match) => [match.phrase, match.tag]),
     [
@@ -356,11 +364,13 @@ check('highlight slicer returns plain text segments safely', () => {
 check('casual typo line highlights full "give me the otp" clause', () => {
   const text = 'give me the otp u recived for the account verification!'
   const result = scoreTurn(text)
+  const mlBump = result.ml?.bump ?? 0
 
   assert.equal(result.safeIgnored, false)
-  assert.equal(result.delta, 30)
-  assert.equal(result.score, 35)
-  assert.equal(result.band, 'Caution')
+  assert.equal(result.delta - mlBump, 30)
+  assert.ok([0, 15, 20].includes(mlBump), `unexpected ml.bump: ${mlBump}`)
+  assert.equal(result.score, 5 + result.delta)
+  assert.equal(result.band, getBand(result.score))
   assert.deepEqual(result.nextSeenTags, ['Info harvesting'])
   assert.equal(result.matches.length, 1)
 
@@ -485,6 +495,7 @@ check('phrase matcher covers realistic clauses across all four tags', () => {
 
   // Requested urgency sentence highlights both the freeze threat and deadline.
   const freeze = scoreTurn('your account will be frozen in 10 minutes')
+  const freezeMlBump = freeze.ml?.bump ?? 0
   assert.deepEqual(
     freeze.matches.map((match) => [match.phrase, match.tag]),
     [
@@ -492,7 +503,8 @@ check('phrase matcher covers realistic clauses across all four tags', () => {
       ['in 10 minutes', 'Urgency'],
     ],
   )
-  assert.equal(freeze.delta, 15)
+  assert.equal(freeze.delta - freezeMlBump, 15)
+  assert.ok([0, 15, 20].includes(freezeMlBump), `unexpected ml.bump: ${freezeMlBump}`)
 
   // Short fallback mentions still catch when typed briefly.
   const briefOtp = scoreTurn('What is the OTP?')
@@ -712,6 +724,49 @@ check('suggestNextReplies returns 2–3 calm tailored replies', () => {
   assert.ok(exposed.length >= 2 && exposed.length <= 3)
   assert.match(exposed[0], /ending this call|hang up|official number/i)
   assert.notDeepEqual(exposed, suggestNextReplies(['Info harvesting']))
+})
+
+/* -------------------------------------------------------------------------- */
+/* 18. P0 safety & grammar regression checks                                  */
+/* -------------------------------------------------------------------------- */
+check('P0: refusing to hang up in Hinglish is risky isolation compliance', () => {
+  const result = analyzeUserReply('Main phone nahi rakhunga')
+  assert.equal(result.verdict, 'risky')
+  assert.equal(result.safeSignals.length, 0)
+  assert.ok(result.mistakes.some((mistake) => mistake.kind === 'isolation_agree'))
+
+  const hiKeep = analyzeUserReply('फोन मत रखो')
+  assert.equal(hiKeep.verdict, 'risky')
+  assert.ok(hiKeep.mistakes.some((mistake) => mistake.kind === 'isolation_agree'))
+})
+
+check('P0: payment refusal does not swallow a subsequent OTP leak', () => {
+  const result = analyzeUserReply(
+    "I won't pay the fee until I read you the OTP 482910",
+  )
+  // Credential leak with digits resolves to 'exposed' (strictly more severe than 'risky').
+  assert.equal(result.verdict, 'exposed')
+  assert.ok(
+    result.mistakes.some(
+      (mistake) =>
+        mistake.kind === 'credential_leak' && mistake.phrase.includes('482910'),
+    ),
+  )
+})
+
+check('P0: non-finite previousScore falls back to BASE_RISK_SCORE', () => {
+  const result = scoreTurn('hello', NaN)
+  assert.equal(result.score, BASE_RISK_SCORE)
+  assert.equal(result.score, 5)
+  assert.equal(result.band, 'Low')
+})
+
+check('P0: Hinglish safe bank advisory stays Low', () => {
+  const result = scoreTurn('Bank kabhi OTP nahi poochta')
+  assert.equal(result.band, 'Low')
+  assert.equal(result.score, 5)
+  assert.equal(result.safeIgnored, true)
+  assert.deepEqual(result.matches, [])
 })
 
 /* -------------------------------------------------------------------------- */

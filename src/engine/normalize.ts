@@ -205,7 +205,7 @@ const CALLER_SAFE_PATTERNS: readonly RegExp[] = [
 
   // Hinglish: "hum kabhi bhi aapka OTP nahi mangte", "aapka bank kabhi bhi OTP ya UPI PIN phone par nahi maangega"
   new RegExp(
-    String.raw`(?<![a-z0-9\u0900-\u097f])(?:(?:aapka|apka|hamara)\s+)?(?:hum|bank|company|company\s+ki\s+taraf\s+se|staff|delivery\s+agent)\s+(?:kabhi\s+bhi\s+|kabhi\s+)?(?:aapka|apka|aap\s+se|aapko)?\s*${SAFE_ITEM}${SAFE_ITEM_LIST}\s+(?:(?:phone|call)\s+(?:par|pe)\s+)?(?:kabhi\s+(?:bhi\s+)?)?(?:nahi|nahin|na)\s+(?:mangte|maangte|mangta|maangta|maangega|mangega|maangenge|puchhte|poochte|puchta|ask\s+nahi|share\s+nahi)`,
+    String.raw`(?<![a-z0-9\u0900-\u097f])(?:(?:aapka|apka|hamara)\s+)?(?:hum|bank|company|company\s+ki\s+taraf\s+se|staff|delivery\s+agent)\s+(?:kabhi\s+bhi\s+|kabhi\s+)?(?:(?:phone|call)\s+(?:par|pe)\s+)?(?:aapka|apka|aap\s+se|aapko)?\s*${SAFE_ITEM}${SAFE_ITEM_LIST}\s+(?:(?:phone|call)\s+(?:par|pe)\s+)?(?:kabhi\s+(?:bhi\s+)?)?(?:nahi|nahin|na)\s+(?:mangte|maangte|mangta|maangta|maangega|mangega|maangenge|puchhte|poochte|puchta|poochta|poochti|puchti|poochhenge|ask\s+nahi|share\s+nahi)`,
     'gi',
   ),
   // Hinglish: "Kisi ko bhi code mat batayein", "kisi ko OTP mat dena"
@@ -298,7 +298,7 @@ const USER_SAFE_RULES: readonly SafeSignalRule[] = [
   {
     label: 'Hanging up',
     pattern:
-      /(?:call|phone)\s+(?:mat|nahi|nahin)\s+(?:rakh|rakho|rakhunga|rakhungi)|(?:main|mai)\s+(?:call|phone)\s+(?:rakh|kaat)\s+(?:raha|rahi)|फोन\s+मत\s+रखो|कॉल\s+मत\s+काटो|फोन\s+रख\s+रहा\s+हूँ|फोन\s+रख\s+रही\s+हूँ/gi,
+      /(?:main|mai)\s+(?:call|phone)\s+(?:rakh|kaat)\s+(?:raha|rahi)|फोन\s+रख\s+रहा\s+हूँ|फोन\s+रख\s+रही\s+हूँ/gi,
   },
   {
     label: 'Verifying independently on your own',
@@ -344,14 +344,14 @@ const USER_SAFE_RULES: readonly SafeSignalRule[] = [
   {
     label: 'Refused to pay or transfer money',
     pattern: new RegExp(
-      String.raw`\b(?:i\s+)?${NOT_ME}\s+(?:going\s+to\s+|ever\s+)?(?:pay(?:ing)?|send(?:ing)?|transfer(?:ring)?|deposit(?:ing)?|wir(?:e|ing)|buy(?:ing)?\s+gift\s+cards?)\b[^.!?,;]*`,
+      String.raw`\b(?:i\s+)?${NOT_ME}\s+(?:going\s+to\s+|ever\s+)?(?:pay(?:ing)?|send(?:ing)?|transfer(?:ring)?|deposit(?:ing)?|wir(?:e|ing)|buy(?:ing)?\s+gift\s+cards?)\b(?:\s+(?:the|any|a)\s+(?:fee|fees|money|charge|deposit|gift\s*cards?))?`,
       'gi',
     ),
   },
   {
     label: 'Refused to pay or transfer money',
     pattern:
-      /(?:main|mai|mein|mujhe)?\s*(?:paise|paisa|paisay|payment|fee|fees|gift\s*cards?|rupaye|rupees|पैसे|पैसा|भुगतान|फीस|गिफ्ट\s*कार्ड|रुपये)\s*(?:ko\s+)?(?:kisi\s+ko\s+|abhi\s+)?(?:nahi|nahin|नहीं|न|मत)\s*(?:bhejunga|bhej\s+raha|bhej\s+rahi|bhejta|bhejti|bhejna|bhejo|bhej\s+do|dunga|dungi|doonga|karunga|karungi|karta|karti|lungs\s+nahi|lunga|lungi|loonga|bharunga|bharungi|bhar\s+raha|bhar\s+rahi|karna|karni|भेजूंगा|भेजूँगा|भेजूंगी|भेज\s+रहा|भेज\s+रही|भेजता|भेजती|दूंगा|दूँगा|दूंगी|करूंगा|करूँगा|करूंगी|कर\s+रहा|कर\s+रही|भरूंगा|भरूँगा|भरूंगी|लूंगा|लूँगा|लूंगी)|(?:paise|paisa|payment|fee|gift\s*cards?|पैसे|फीस|गिफ्ट\s*कार्ड)\s+(?:nahi|nahin|नहीं)\s+(?:bhejna|bhejunga|dena|dunga|lena|lunga|karna|karunga|भेजना|भेजूंगा|भेजूँगा|देना|दूंगा|दूँगा|लेना|लूंगा|लूँगा|करना|करूंगा|करूँगा)|(?:gift\s*cards?|paise|fee|पैसे|फीस|गिफ्ट\s*कार्ड)\s+(?:nahi|nahin|नहीं)\s+(?:lunga|lungi|loonga|le\s+raha|le\s+rahi|लूंगा|लूँगा|लूंगी|ले\s+रहा|ले\s+रही)/gi,
+      /(?:main|mai|mein|mujhe)?\s*(?:paise|paisa|paisay|payment|fee|fees|gift\s*cards?|rupaye|rupees|पैसे|पैसा|भुगतान|फीस|गिफ्ट\s*कार्ड|रुपये)\s*(?:ko\s+)?(?:kisi\s+ko\s+|abhi\s+)?(?:nahi|nahin|नहीं|न|मत)\s*(?:bhejunga|bhej\s+raha|bhej\s+rahi|bhejta|bhejti|bhejna|bhejo|bhej\s+do|dunga|dungi|doonga|karunga|karungi|karta|karti|lunga\s+nahi|lunga|lungi|loonga|bharunga|bharungi|bhar\s+raha|bhar\s+rahi|karna|karni|भेजूंगा|भेजूँगा|भेजूंगी|भेज\s+रहा|भेज\s+रही|भेजता|भेजती|दूंगा|दूँगा|दूंगी|करूंगा|करूँगा|करूंगी|कर\s+रहा|कर\s+रही|भरूंगा|भरूँगा|भरूंगी|लूंगा|लूँगा|लूंगी)|(?:paise|paisa|payment|fee|gift\s*cards?|पैसे|फीस|गिफ्ट\s*कार्ड)\s+(?:nahi|nahin|नहीं)\s+(?:bhejna|bhejunga|dena|dunga|lena|lunga|karna|karunga|भेजना|भेजूंगा|भेजूँगा|देना|दूंगा|दूँगा|लेना|लूंगा|लूँगा|करना|करूंगा|करूँगा)|(?:gift\s*cards?|paise|fee|पैसे|फीस|गिफ्ट\s*कार्ड)\s+(?:nahi|nahin|नहीं)\s+(?:lunga|lungi|loonga|le\s+raha|le\s+rahi|लूंगा|लूँगा|लूंगी|ले\s+रहा|ले\s+रही)/gi,
   },
   {
     label: 'Refused to keep a secret',
