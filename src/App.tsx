@@ -15,6 +15,7 @@ import { HowItWorksSections } from './components/HowItWorksSections'
 import { LimitationsPage } from './components/LimitationsPage'
 import { LiveTestDrawer } from './components/LiveTestDrawer'
 import { PhoneStage } from './components/PhoneStage'
+import { SelfCheckDrawer } from './components/SelfCheckDrawer'
 import type {
   CallStatus,
   ConsentState,
@@ -25,11 +26,17 @@ import { TopBar } from './components/TopBar'
 import { FOCUS_RING } from './components/ui'
 import { useCallAudio } from './hooks/useCallAudio'
 
+interface TurnMlMeta {
+  applied: boolean
+  cues: string[]
+}
+
 interface CallProgress {
   riskScore: number
   seenTags: TacticTag[]
   seenConceptIds: ConceptId[]
   allMatches: TranscriptMatch[]
+  mlByTurn: Record<string, TurnMlMeta>
   exposedItems: string[]
   userReplies: UserReplyRecord[]
   visitedTurnIds: string[]
@@ -67,6 +74,14 @@ function scoreFreshScenario(scenario: Scenario): CallProgress {
       turnId: firstTurn.id,
       turnNumber: firstTurn.turnNumber,
     })),
+    mlByTurn: result.ml
+      ? {
+          [firstTurn.id]: {
+            applied: result.ml.applied,
+            cues: result.ml.cues,
+          },
+        }
+      : {},
     exposedItems: [],
     userReplies: [],
     visitedTurnIds: [firstTurn.id],
@@ -98,6 +113,15 @@ function scoreIntoProgress(
         turnNumber: turn.turnNumber,
       })),
     ],
+    mlByTurn: result.ml
+      ? {
+          ...progress.mlByTurn,
+          [turn.id]: {
+            applied: result.ml.applied,
+            cues: result.ml.cues,
+          },
+        }
+      : progress.mlByTurn,
     exposedItems: progress.exposedItems,
     userReplies: progress.userReplies,
     visitedTurnIds: progress.visitedTurnIds,
@@ -121,6 +145,7 @@ export default function App() {
   const [showCaptions] = useState(true)
   const [replayCount, setReplayCount] = useState(0)
   const [liveTestOpen, setLiveTestOpen] = useState(false)
+  const [selfCheckOpen, setSelfCheckOpen] = useState(false)
   const [progress, setProgress] = useState<CallProgress>(() =>
     scoreFreshScenario(scenario),
   )
@@ -150,6 +175,8 @@ export default function App() {
     [progress.allMatches, currentTurn.id],
   )
 
+  const currentMl = progress.mlByTurn[currentTurn.id]
+
   const {
     audioStatus,
     isSpeaking,
@@ -157,7 +184,10 @@ export default function App() {
   } = useCallAudio({
     src: currentTurn.audioSrc,
     shouldPlay:
-      callStatus === 'active' && consentState !== 'known' && !liveTestOpen,
+      callStatus === 'active' &&
+      consentState !== 'known' &&
+      !liveTestOpen &&
+      !selfCheckOpen,
     isMuted,
     replayKey: replayCount,
   })
@@ -397,6 +427,10 @@ export default function App() {
     setLiveTestOpen(true)
   }
 
+  const handleOpenSelfCheck = () => {
+    setSelfCheckOpen(true)
+  }
+
   const handleOpenHowItWorks = () => {
     const scrollToSection = () => {
       const target = document.getElementById('how-it-works')
@@ -424,6 +458,7 @@ export default function App() {
       selectedScenarioId={scenarioId}
       onSelectScenario={handleSelectScenario}
       onOpenLiveTest={handleOpenLiveTest}
+      onOpenSelfCheck={handleOpenSelfCheck}
       onResetCall={handleResetCall}
       onOpenHowItWorks={handleOpenHowItWorks}
       onNavigate={navigateTo}
@@ -523,6 +558,8 @@ export default function App() {
                 consentState={consentState}
                 riskScore={progress.riskScore}
                 matches={currentMatches}
+                mlCues={currentMl?.cues}
+                mlApplied={currentMl?.applied}
                 choices={publicChoices}
                 mobilePreview={mobilePreview}
                 allMatches={progress.allMatches}
@@ -545,13 +582,20 @@ export default function App() {
             </main>
           </div>
 
-          <HowItWorksSections onNavigate={navigateTo} />
+          <HowItWorksSections
+            onNavigate={navigateTo}
+            onOpenSelfCheck={handleOpenSelfCheck}
+          />
         </>
       )}
 
       <LiveTestDrawer
         open={liveTestOpen}
         onClose={() => setLiveTestOpen(false)}
+      />
+      <SelfCheckDrawer
+        open={selfCheckOpen}
+        onClose={() => setSelfCheckOpen(false)}
       />
     </div>
   )

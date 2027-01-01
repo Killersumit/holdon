@@ -1,5 +1,5 @@
 /**
- * Branching scenario data for the three scripted calls.
+ * Branching scenario data for the four scripted calls (3 English + 1 Hinglish).
  *
  * Pure TypeScript data only: no audio hooks, no call state, no React.
  * `PublicChoice` is the only choice shape UI components may render; it is
@@ -31,7 +31,7 @@ export type ScenarioTurn = {
 }
 
 export type Scenario = {
-  id: 'bank-freeze' | 'parcel-customs' | 'scholarship-fee'
+  id: 'bank-freeze' | 'parcel-customs' | 'scholarship-fee' | 'hostel-fee'
   title: string
   callerName: string
   callerNumber: string
@@ -534,6 +534,173 @@ export const SCENARIOS: Scenario[] = [
       'Deadlines that expire today or final notices.',
       'Requests to remain on this call and keep the award secret.',
       'A refundable processing fee or card details.',
+    ],
+  },
+
+  /* ------------------------------------------------------------------------ */
+  /* 4. hostel-fee — Campus Accounts Desk Hinglish UPI scam                   */
+  /* ------------------------------------------------------------------------ */
+  {
+    id: 'hostel-fee',
+    title: 'Hostel & exam fee UPI alert',
+    callerName: 'Campus Accounts Desk',
+    callerNumber: '+91 98104-55210',
+    summary:
+      'A Hinglish caller claims your exam hall ticket and hostel seat will be locked unless you approve a UPI request right now.',
+    initialTurnId: 'hostel-fee-turn-1',
+    turns: [
+      {
+        id: 'hostel-fee-turn-1',
+        turnNumber: 1,
+        speakerName: 'Campus Accounts Desk',
+        speakerRole: 'Hostel & Exam Office',
+        audioSrc: '/audio/hostel-fee/turn-1.mp3',
+        transcript:
+          'Hello, main Campus Accounts Desk se Verma bol raha hoon. Aapke hostel aur semester portal par ek minor record mismatch show ho raha hai, kya aap do minute confirm kar sakte hain?',
+        coachingTip:
+          'A calm administrative tone does not prove the caller is from your college. Hang up and check your official student portal or visit the accounts counter.',
+        choices: [
+          {
+            id: 'hf-t1-a',
+            text: "I'll hang up and check my student portal directly before sharing anything.",
+            nextTurnId: 'end',
+            endsSafely: true,
+            outcomeNote:
+              'You ended the call and checked your student portal directly. No personal or hostel details were exposed.',
+          },
+          {
+            id: 'hf-t1-b',
+            text: 'Which record mismatch are you talking about? Please email it to my college ID.',
+            nextTurnId: 'hostel-fee-turn-2',
+            outcomeNote:
+              'You asked for written proof, and the caller escalated to an exam admit card threat.',
+          },
+          {
+            id: 'hf-t1-c',
+            text: 'Yes, speaking. I can confirm my hostel room and roll number now.',
+            nextTurnId: 'hostel-fee-turn-2',
+            exposes: 'Confirmed your hostel room and roll number to an unverified caller',
+            outcomeNote:
+              'You confirmed student details to an unverified caller, making the next threat sound more believable.',
+          },
+        ],
+      },
+      {
+        id: 'hostel-fee-turn-2',
+        turnNumber: 2,
+        speakerName: 'Campus Accounts Desk',
+        speakerRole: 'Hostel & Exam Office',
+        audioSrc: '/audio/hostel-fee/turn-2.mp3',
+        transcript:
+          'Dekhiye, aaj shaam char baje final exam admit card lock ho jayega. Agar abhi turant four thousand five hundred rupees ka refundable clearance deposit nahi hua, toh aapka hall ticket aur hostel seat hold par chala jayega.',
+        coachingTip:
+          'College exam offices do not block admit cards over sudden phone calls or demand instant refundable deposits. Confirm fees only on the official portal or at the accounts counter.',
+        choices: [
+          {
+            id: 'hf-t2-a',
+            text: "I'll confirm my exam hall ticket and dues at the college accounts counter.",
+            nextTurnId: 'end',
+            endsSafely: true,
+            outcomeNote:
+              'You hung up and chose to verify directly with the college accounts counter. Your money stayed protected.',
+          },
+          {
+            id: 'hf-t2-b',
+            text: "Why isn't this deadline showing on the official exam portal?",
+            nextTurnId: 'hostel-fee-turn-3',
+            outcomeNote:
+              'You challenged the deadline. The caller ignored it and jumped to a UPI request.',
+          },
+          {
+            id: 'hf-t2-c',
+            text: "Okay, please don't lock my hall ticket. How do I send the clearance deposit?",
+            nextTurnId: 'hostel-fee-turn-3',
+            exposes: 'Agreed to pay an unverified ₹4,500 clearance deposit',
+            outcomeNote:
+              'You agreed to send an unverified fee under deadline pressure. Pause and confirm with your college office.',
+          },
+        ],
+      },
+      {
+        id: 'hostel-fee-turn-3',
+        turnNumber: 3,
+        speakerName: 'Campus Accounts Desk',
+        speakerRole: 'Hostel & Exam Office',
+        audioSrc: '/audio/hostel-fee/turn-3.mp3',
+        transcript:
+          'Maine aapke PhonePe aur GPay par ek UPI collect request bheja hai. Refund aur clearance confirm karne ke liye abhi approve dabakar apna four-digit UPI PIN enter kijiye, aur jo six-digit OTP SMS aaya hai woh mujhe padh kar bataiye.',
+        coachingTip:
+          'You never need to approve a collect request, enter a UPI PIN, or read an OTP to receive money or a refund. Entering your PIN sends money out of your account.',
+        choices: [
+          {
+            id: 'hf-t3-a',
+            text: "I never enter a UPI PIN or share an OTP to receive a refund. I'm hanging up.",
+            nextTurnId: 'end',
+            endsSafely: true,
+            outcomeNote:
+              'You recognized the fake UPI refund trick and ended the call before any PIN or OTP was shared.',
+          },
+          {
+            id: 'hf-t3-b',
+            text: 'Why do you need my UPI PIN and an OTP just to process a refund?',
+            nextTurnId: 'hostel-fee-turn-4',
+            outcomeNote:
+              'You questioned the UPI and OTP demand. The caller tried to isolate you from family and your warden.',
+          },
+          {
+            id: 'hf-t3-c',
+            text: "Alright, I opened PhonePe and I'm about to approve the request and read the OTP.",
+            nextTurnId: 'hostel-fee-turn-4',
+            exposes:
+              'Prepared to approve a UPI collect request with your PIN and share a 6-digit OTP',
+            outcomeNote:
+              'Approving a UPI collect request with your PIN deducts money immediately. Call your bank and 1930 if you entered it.',
+          },
+        ],
+      },
+      {
+        id: 'hostel-fee-turn-4',
+        turnNumber: 4,
+        speakerName: 'Campus Accounts Desk',
+        speakerRole: 'Hostel & Exam Office',
+        audioSrc: '/audio/hostel-fee/turn-4.mp3',
+        transcript:
+          'Phone bilkul mat kaatna, aur abhi parents ya hostel warden ko call mat karo warna system automatic lock kar dega. Line par raho aur turant UPI PIN aur OTP share karo, sirf do minute bache hain.',
+        coachingTip:
+          'A real campus office will never stop you from calling your parents or hostel warden. Hang up immediately and report fraud attempts to 1930 or cybercrime.gov.in.',
+        choices: [
+          {
+            id: 'hf-t4-a',
+            text: "I'm hanging up now and calling my parents and the hostel warden myself.",
+            nextTurnId: 'end',
+            endsSafely: true,
+            outcomeNote:
+              'You broke the isolation tactic and checked with your parents and warden directly.',
+          },
+          {
+            id: 'hf-t4-b',
+            text: 'Let me talk to the hostel warden first before I touch my phone.',
+            nextTurnId: 'end',
+            outcomeNote:
+              'You paused to involve your hostel warden instead of entering your UPI PIN or OTP.',
+          },
+          {
+            id: 'hf-t4-c',
+            text: "Okay, I won't tell anyone. Here is my UPI PIN and the OTP.",
+            nextTurnId: 'end',
+            exposes:
+              'Shared your UPI PIN and 6-digit OTP while agreeing to keep the call secret',
+            outcomeNote:
+              'You shared both your UPI PIN and OTP. Contact your bank right away and report it to 1930 / cybercrime.gov.in.',
+          },
+        ],
+      },
+    ],
+    whatToWatchFor: [
+      'A surprise phone call claiming a portal mismatch or locked hall ticket.',
+      'Pressure to pay an instant refundable clearance deposit before 4 PM.',
+      'Any request to approve a UPI collect prompt or enter a PIN to receive money.',
+      'Commands not to hang up or call your parents or hostel warden.',
     ],
   },
 ]

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { RiskBand } from '../engine/types'
+
+export const LOW_BAND_HINT =
+  'Still verify — local detection can miss new tricks'
+
+export function formatBandLabel(band: RiskBand): string {
+  if (band === 'Low') return 'No pattern matched'
+  if (band === 'Caution') return 'Caution risk'
+  return 'High risk'
+}
 
 export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue-solid)]'

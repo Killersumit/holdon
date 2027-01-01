@@ -10,6 +10,7 @@ const SCENARIO_SHORT_LABELS: Record<Scenario['id'], string> = {
   'bank-freeze': 'Bank',
   'parcel-customs': 'Courier',
   'scholarship-fee': 'Aid',
+  'hostel-fee': 'Hostel',
 }
 
 type OpenPopover = 'scenario' | 'actions' | null
@@ -18,6 +19,7 @@ export interface TopBarProps {
   selectedScenarioId: Scenario['id']
   onSelectScenario: (id: Scenario['id']) => void
   onOpenLiveTest: () => void
+  onOpenSelfCheck: () => void
   onResetCall: () => void
   onOpenHowItWorks: () => void
   onNavigate: (to: '/' | '/limitations') => void
@@ -27,6 +29,7 @@ export function TopBar({
   selectedScenarioId,
   onSelectScenario,
   onOpenLiveTest,
+  onOpenSelfCheck,
   onResetCall,
   onOpenHowItWorks,
   onNavigate,
@@ -219,6 +222,17 @@ export function TopBar({
                 className={`${popoverItemClass} text-[var(--text-primary)] hover:bg-[var(--bg-pill)]`}
               >
                 Reset call
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenPopover(null)
+                  onOpenSelfCheck()
+                }}
+                className={`${popoverItemClass} text-[var(--text-primary)] hover:bg-[var(--bg-pill)]`}
+              >
+                2-min self-check
               </button>
               <button
                 type="button"

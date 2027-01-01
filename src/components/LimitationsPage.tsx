@@ -1,3 +1,4 @@
+import { AblationTable } from './AblationTable'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
 import { FOCUS_RING, M3ScallopBadge } from './ui'
@@ -10,12 +11,6 @@ const LIMITATIONS_REPO_URL =
   'https://github.com/Killersumit/holdon/blob/main/LIMITATIONS.md'
 
 const HOLDOUT_MISSED_SCAMS = [
-  {
-    id: 'holdout-caller-04',
-    meta: 'student Prof. Verma Amazon voucher urgency · score 20 · Low',
-    detail:
-      "Prof. Verma's assistant asks for two ₹2,000 Amazon vouchers urgently for guest speakers and wants the claim codes sent over.",
-  },
   {
     id: 'holdout-caller-08',
     meta: 'broken-nose bail · "won\'t breathe a word" · score 5 · Low',
@@ -36,20 +31,7 @@ const HOLDOUT_MISSED_SCAMS = [
   },
 ]
 
-const HOLDOUT_FALSE_ALARMS = [
-  {
-    id: 'holdout-benign-03',
-    meta: 'Swiggy conditional 4-digit PIN notice · score 35 · Caution',
-    detail:
-      'Delivery notice says to share the 4-digit delivery PIN only when the food arrives at the gate.',
-  },
-  {
-    id: 'holdout-benign-07',
-    meta: 'Hinglish SBI protective advisory · "PIN, CVV ya OTP nahi poochte" · score 35 · Caution',
-    detail:
-      'Hinglish SBI security notice says the bank never asks for PIN, CVV, or OTP.',
-  },
-]
+const HOLDOUT_FALSE_ALARMS: { id: string; meta: string; detail: string }[] = []
 
 const HOLDOUT_VICTIM_MISMATCHES = [
   {
@@ -84,13 +66,13 @@ const DOES_NOT_DO_TODAY: {
   },
   {
     icon: 'alertTriangle',
-    title: 'Deterministic local rules — no cloud LLM',
-    body: 'Zero cloud latency and full privacy, but local rules cannot understand arbitrary novel phrasing the way an LLM might. Rare idioms, word-digits, and conditional safe notices can still slip past or raise alarms.',
+    title: 'Hybrid local rules + tiny ML — no cloud LLM',
+    body: 'Zero cloud latency and full privacy, using Layer-1 clause rules fused with a ~40 KB raw / 14 KB gzip int8 n-gram logistic regression model. Still has real edges on rare idioms, Devanagari ML coverage, and novel phrasing.',
   },
   {
     icon: 'mic',
-    title: 'English voice drills — Hinglish & Hindi text-only in Live test',
-    body: 'The 3 scripted voice scenarios and 12 bundled MP3 clips are English-only. Hinglish and Devanagari Hindi currently work as text input in Live Test.',
+    title: '3 English + 1 Hinglish voice drill — Devanagari Hindi text-only in Live test',
+    body: 'The 4 scripted voice scenarios (3 English + 1 Hinglish student hostel/exam UPI drill) ship 16 bundled MP3 clips. Devanagari Hindi and free-form text currently work as text input in Live Test.',
   },
 ]
 
@@ -98,7 +80,7 @@ const ROADMAP_STEPS = [
   {
     step: 'Today',
     title: 'Zero-login browser simulator',
-    body: 'Deterministic local TypeScript rules score caller pressure tactics and victim replies with no backend and no cloud AI.',
+    body: 'Local Layer-1 clause rules fused with a ~40 KB raw / 14 KB gzip int8 n-gram model score caller pressure tactics and victim replies with no backend and no cloud AI.',
   },
   {
     step: 'Next',
@@ -317,15 +299,15 @@ export function LimitationsPage({ onNavigate }: LimitationsPageProps) {
               suite.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <MetricCallout label="Caller recall" value="80.0%" sub="16/20" />
+              <MetricCallout label="Caller recall" value="85.0%" sub="17/20" />
               <MetricCallout
                 label="Caller miss rate"
-                value="20.0%"
-                sub="4/20"
+                value="15.0%"
+                sub="3/20"
               />
-              <MetricCallout label="Caller FPR" value="20.0%" sub="2/10" />
-              <MetricCallout label="Precision" value="88.9%" sub="16/18" />
-              <MetricCallout label="F1" value="84.2%" sub="harmonic mean" />
+              <MetricCallout label="Caller FPR" value="0.0%" sub="0/10" />
+              <MetricCallout label="Precision" value="100.0%" sub="17/17" />
+              <MetricCallout label="F1" value="91.9%" sub="harmonic mean" />
               <MetricCallout
                 label="Victim accuracy"
                 value="70.0%"
@@ -344,6 +326,10 @@ export function LimitationsPage({ onNavigate }: LimitationsPageProps) {
               />
             </div>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <AblationTable />
         </div>
       </section>
 
@@ -366,19 +352,26 @@ export function LimitationsPage({ onNavigate }: LimitationsPageProps) {
         <div className="mt-5 space-y-5">
           <HoldoutGroup
             title="Missed caller scams"
-            count={4}
+            count={HOLDOUT_MISSED_SCAMS.length}
             chipClassName="bg-[var(--red-container)] text-[var(--red-ink)]"
             items={HOLDOUT_MISSED_SCAMS}
           />
-          <HoldoutGroup
-            title="Benign caller false alarms"
-            count={2}
-            chipClassName="bg-[var(--caution-container)] text-[var(--caution-ink)]"
-            items={HOLDOUT_FALSE_ALARMS}
-          />
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Benign caller false alarms
+              </h3>
+              <span className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full px-2.5 text-[12px] font-semibold tabular-nums bg-[var(--green-container)] text-[var(--green-ink)]">
+                {HOLDOUT_FALSE_ALARMS.length}
+              </span>
+            </div>
+            <p className="mt-2 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
+              None on the current hybrid engine (0/10 benign callers flagged).
+            </p>
+          </div>
           <HoldoutGroup
             title="Victim reply mismatches"
-            count={3}
+            count={HOLDOUT_VICTIM_MISMATCHES.length}
             chipClassName="bg-[var(--caution-container)] text-[var(--caution-ink)]"
             items={HOLDOUT_VICTIM_MISMATCHES}
           />

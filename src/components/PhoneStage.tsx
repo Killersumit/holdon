@@ -198,7 +198,7 @@ export function getPostCallVerdict(
   const summary = lastOutcomeNote?.trim()
     ? lastOutcomeNote
     : band === 'Low'
-      ? 'No major risk signals were flagged before the call ended.'
+      ? 'No known scam patterns were matched, though local detection can still miss new tricks. Always verify independently.'
       : band === 'Caution'
         ? 'Some pressure tactics were flagged. Review the transcript before acting.'
         : 'Multiple scam signals were flagged. Review the transcript carefully.'
@@ -616,7 +616,10 @@ function CompactCallScreen({
         ? { title: 'Pause first', subline: "Don't share details" }
         : matches.length > 0
           ? { title: 'Stay alert', subline: 'Watch what they ask' }
-          : { title: 'Listening', subline: 'Watching for pressure' }
+          : {
+              title: 'No pattern matched',
+              subline: 'Still verify independently',
+            }
   const { displayName, monogram } = getDisplayIdentity(
     scenario,
     currentTurn,
@@ -756,7 +759,11 @@ function CompactCallScreen({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p
-                    className={`text-[17px] font-bold tracking-[-0.025em] leading-tight ${glanceStyle.headline}`}
+                    className={`${
+                      band === 'Low' && matches.length === 0
+                        ? 'text-[14.5px]'
+                        : 'text-[17px]'
+                    } font-bold tracking-[-0.025em] leading-tight ${glanceStyle.headline}`}
                   >
                     {glance.title}
                   </p>

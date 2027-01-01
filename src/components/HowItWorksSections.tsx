@@ -1,4 +1,5 @@
 import { HONEST_DISCLOSURE, REPORTING_LINKS } from '../config/app'
+import { AblationTable } from './AblationTable'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
 import { FOCUS_RING } from './ui'
@@ -52,8 +53,8 @@ const CALL_STEPS = [
     title: 'Pause, then analyze',
     body: (
       <>
-        Local rules flag Authority, Urgency, Isolation, and Info harvesting in
-        each scripted caller turn.
+        Local rules + tiny ML flag Authority, Urgency, Isolation, and Info
+        harvesting in each scripted caller turn.
       </>
     ),
   },
@@ -119,9 +120,13 @@ const MOBILE_STAGES = [
 
 interface HowItWorksSectionsProps {
   onNavigate: (to: '/' | '/limitations') => void
+  onOpenSelfCheck: () => void
 }
 
-export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
+export function HowItWorksSections({
+  onNavigate,
+  onOpenSelfCheck,
+}: HowItWorksSectionsProps) {
   return (
     <section
       id="how-it-works"
@@ -201,13 +206,13 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
             <span className="font-semibold text-[var(--text-primary)]">
               browser-only 2-way scam-call practice simulator
             </span>
-            . Browsers cannot intercept cellular phone audio, so it plays 3
-            scripted English audio drills and scores caller lines and your
-            replies locally in your browser—zero backend and zero cloud AI
-            calls. The Live Test drawer analyzes English, Hinglish, and
-            Devanagari Hindi text locally in your browser. On a future phone
-            app, the same coaching engine could work inside the real call
-            screen.
+            . Browsers cannot intercept cellular phone audio, so it plays 4
+            scripted audio drills (3 English + 1 Hinglish student hostel/exam
+            UPI drill) and scores caller lines and your replies locally in your
+            browser—zero backend and zero cloud AI calls. The Live Test drawer
+            analyzes English, Hinglish, and Devanagari Hindi text locally in
+            your browser. On a future phone app, the same coaching engine could
+            work inside the real call screen.
           </p>
           <h4 className="mt-6 text-[11.5px] font-semibold text-[var(--text-secondary)]">
             Native Android and iOS vision
@@ -246,10 +251,10 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
               </h4>
               <ScopeList
                 items={[
-                  'Browser-only 2-way practice simulator with 3 branching English audio drills (12 scripted turns)',
+                  'Browser-only 2-way practice simulator with 4 branching audio drills (3 English + 1 Hinglish student hostel/exam UPI drill; 16 bundled MP3s)',
                   'Live Test analyzes English, Hinglish, and Devanagari Hindi locally in your browser — zero backend or cloud AI calls',
                   'Exposure-aware post-call breakdown with reporting links',
-                  'The 3 scripted audio drills are English-only; Hinglish and Devanagari Hindi work in Live Test text input',
+                  'Devanagari Hindi and free-form text work in Live Test; 2-min self-check drills save your personal best in localStorage',
                 ]}
               />
             </div>
@@ -281,9 +286,9 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
               <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
                 100 scams, 40 replies, and 60 tricky benigns. Calibrated from{' '}
                 <span className="tabular-nums">79%</span> to{' '}
-                <span className="tabular-nums">100%</span> caller recall and{' '}
+                <span className="tabular-nums">100.0%</span> caller recall and{' '}
                 <span className="tabular-nums">20%</span> to{' '}
-                <span className="tabular-nums">0%</span> false alarms (
+                <span className="tabular-nums">1.7%</span> false alarms (
                 <code className="font-coaching text-[14px]">npm run benchmark</code>
                 ).
               </p>
@@ -293,13 +298,13 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
                 40-case unseen blind holdout
               </h4>
               <p className="mt-1.5 font-coaching text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                Zero tuning. <span className="tabular-nums">80%</span> caller
-                recall (<span className="tabular-nums">16/20</span>),{' '}
-                <span className="tabular-nums">20%</span> caller false alarms (
-                <span className="tabular-nums">2/10</span>),{' '}
-                <span className="tabular-nums">100%</span> victim leak catch (
+                Zero tuning. <span className="tabular-nums">85.0%</span> caller
+                recall (<span className="tabular-nums">17/20</span>),{' '}
+                <span className="tabular-nums">0.0%</span> caller false alarms (
+                <span className="tabular-nums">0/10</span>),{' '}
+                <span className="tabular-nums">100.0%</span> victim leak catch (
                 <span className="tabular-nums">3/3</span>), and{' '}
-                <span className="tabular-nums">0%</span> victim false alarms (
+                <span className="tabular-nums">0.0%</span> victim false alarms (
                 <span className="tabular-nums">0/3</span>) (
                 <code className="font-coaching text-[14px]">
                   npm run benchmark:holdout
@@ -307,6 +312,10 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
                 ).
               </p>
             </div>
+          </div>
+
+          <div className="mt-6">
+            <AblationTable />
           </div>
           <h4 className="mt-6 text-[15px] font-semibold text-[var(--text-primary)]">
             Known limitations
@@ -324,14 +333,14 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
             </div>
             <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
               <h5 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Deterministic rules have edges
+                Hybrid rules + tiny ML have edges
               </h5>
               <p className="mt-1.5 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
                 Because there is zero cloud LLM, rare idioms (for example
                 &ldquo;won&apos;t breathe a word&rdquo; or Hindi/Hinglish
                 word-digits like &ldquo;chhe number&rdquo;) can slip through,
-                and conditional delivery PIN notices (for example Swiggy
-                food-drop reminders) can still trigger caution alerts.
+                Devanagari script relies strictly on Layer-1 rules, and benign
+                notices mentioning code words can still raise caution flags.
               </p>
             </div>
             <div className="bg-[var(--bg-pill)] rounded-[20px] p-5">
@@ -339,19 +348,27 @@ export function HowItWorksSections({ onNavigate }: HowItWorksSectionsProps) {
                 Audio vs. text languages
               </h5>
               <p className="mt-1.5 font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                Bundled voice drills are currently English-only. Hinglish and
-                Devanagari Hindi work in Live Test text input.
+                Bundled voice drills include 3 English calls and 1 Hinglish
+                student hostel/exam UPI drill (16 MP3s). Devanagari Hindi and
+                free-form text work in Live Test.
               </p>
             </div>
           </div>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenSelfCheck}
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full m3-morph active:rounded-[14px] bg-[var(--blue-container)] text-[var(--blue-ink)] hover:bg-[var(--blue-solid)] hover:text-[var(--blue-solid-ink)] text-[13px] font-semibold cursor-pointer ${FOCUS_RING}`}
+            >
+              Take 2-min self-check
+            </button>
             <a
               href="/limitations"
               onClick={(event) => {
                 event.preventDefault()
                 onNavigate('/limitations')
               }}
-              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full m3-morph active:rounded-[14px] bg-[var(--blue-container)] text-[var(--blue-ink)] hover:bg-[var(--blue-solid)] hover:text-[var(--blue-solid-ink)] text-[13px] font-semibold ${FOCUS_RING}`}
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full m3-morph active:rounded-[14px] bg-[var(--bg-pill)] text-[var(--text-primary)] hover:bg-[var(--blue-container)] hover:text-[var(--blue-ink)] text-[13px] font-semibold ${FOCUS_RING}`}
             >
               View full limitations &amp; blind holdout
             </a>

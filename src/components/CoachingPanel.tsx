@@ -16,7 +16,13 @@ import type {
 } from './PhoneStage'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
-import { FOCUS_RING, M3ScallopBadge, getStackRadius } from './ui'
+import {
+  FOCUS_RING,
+  LOW_BAND_HINT,
+  M3ScallopBadge,
+  formatBandLabel,
+  getStackRadius,
+} from './ui'
 
 export interface CoachingPanelProps {
   scenario: Scenario
@@ -25,6 +31,8 @@ export interface CoachingPanelProps {
   consentState: ConsentState
   riskScore: number
   matches: SignalMatch[]
+  mlCues?: string[]
+  mlApplied?: boolean
   choices: PublicChoice[]
   mobilePreview: boolean
   allMatches?: TranscriptMatch[]
@@ -74,6 +82,8 @@ export function CoachingPanel({
   consentState,
   riskScore,
   matches,
+  mlCues = [],
+  mlApplied = false,
   choices,
   mobilePreview,
   allMatches,
@@ -186,8 +196,8 @@ export function CoachingPanel({
             >
               {riskScore}
             </p>
-            <p className={`text-[11.5px] font-semibold mt-0.5 ${bandStyle.caption}`}>
-              {band} risk
+            <p className={`text-[11.5px] font-semibold mt-0.5 leading-tight ${bandStyle.caption}`}>
+              {formatBandLabel(band)}
             </p>
           </div>
           <M3ScallopBadge className={bandStyle.container}>
@@ -413,8 +423,8 @@ export function CoachingPanel({
               Check this call on your device?
             </h3>
             <p className="font-coaching text-[14px] leading-relaxed text-[var(--text-secondary)]">
-              Scripted English audio, local rule scoring. No audio or text is
-              sent to our servers.
+              Scripted call audio, local rules + tiny ML scoring. No audio or
+              text is sent to our servers.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -461,6 +471,28 @@ export function CoachingPanel({
                   ))
                 )}
               </div>
+
+              {mlApplied && mlCues.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11.5px] font-semibold text-[var(--text-secondary)] mr-0.5">
+                    Local pattern cues
+                  </span>
+                  {mlCues.slice(0, 3).map((cue) => (
+                    <span
+                      key={cue}
+                      className="inline-flex items-center rounded-full bg-[var(--blue-container)] text-[var(--blue-ink)] px-2.5 py-0.5 text-[11.5px] font-semibold"
+                    >
+                      {cue}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              {band === 'Low' ? (
+                <p className="text-[11.5px] text-[var(--text-secondary)]">
+                  {LOW_BAND_HINT}
+                </p>
+              ) : null}
 
               <p className="font-coaching text-[13.5px] leading-[1.55] text-[var(--text-secondary)] max-w-[54ch]">
                 {currentTurn.coachingTip}
@@ -620,7 +652,7 @@ export function CoachingPanel({
         </div>
 
         <p className="text-[11px] text-[var(--text-secondary)]/80">
-          Local rules only · Nothing sent to servers
+          Local rules + tiny ML · Nothing sent to servers
         </p>
       </div>
     </aside>

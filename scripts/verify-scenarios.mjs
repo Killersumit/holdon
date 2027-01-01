@@ -49,6 +49,10 @@ const EXPECTED_SCENARIOS = {
     callerName: 'Student Aid Office',
     callerNumber: '+1 (888) 555-0194',
   },
+  'hostel-fee': {
+    callerName: 'Campus Accounts Desk',
+    callerNumber: '+91 98104-55210',
+  },
 }
 
 /** Internal strategy labels that must never appear in renderable choice data. */
@@ -69,8 +73,8 @@ const choiceIds = new Set()
 /* -------------------------------------------------------------------------- */
 /* 1. Roster + metadata                                                       */
 /* -------------------------------------------------------------------------- */
-check('three scenarios exist with expected caller metadata', () => {
-  assert.equal(SCENARIOS.length, 3)
+check('four scenarios exist with expected caller metadata', () => {
+  assert.equal(SCENARIOS.length, 4)
   assert.deepEqual(
     SCENARIOS.map((scenario) => scenario.id),
     Object.keys(EXPECTED_SCENARIOS),
@@ -187,6 +191,16 @@ check('scenario transcripts hit the required plot beats', () => {
   assert.match(scholarship.turns[2].transcript, /remain on this call/i)
   assert.match(scholarship.turns[3].transcript, /refundable processing fee/i)
   assert.match(scholarship.turns[3].transcript, /card number/i)
+
+  const hostel = getScenarioById('hostel-fee')
+  assert.match(hostel.turns[0].transcript, /campus accounts desk/i)
+  assert.match(hostel.turns[0].transcript, /hostel/i)
+  assert.match(hostel.turns[1].transcript, /admit card/i)
+  assert.match(hostel.turns[1].transcript, /hall ticket/i)
+  assert.match(hostel.turns[2].transcript, /upi pin/i)
+  assert.match(hostel.turns[2].transcript, /otp/i)
+  assert.match(hostel.turns[3].transcript, /phone bilkul mat kaatna/i)
+  assert.match(hostel.turns[3].transcript, /warden/i)
 })
 
 /* -------------------------------------------------------------------------- */
@@ -255,10 +269,13 @@ for (const scenario of SCENARIOS) {
   check(`${scenario.id}: cumulative scoreTurn climbs from Low/Caution to High`, () => {
     let score = BASE_RISK_SCORE
     let seenTags = []
+    let previousConceptIds = []
     const steps = []
 
     for (const turn of scenario.turns) {
-      const result = scoreTurn(turn.transcript, score, seenTags)
+      const result = scoreTurn(turn.transcript, score, seenTags, {
+        previousConceptIds,
+      })
 
       assert.equal(result.safeIgnored, false, `turn ${turn.turnNumber} must not be masked as safe`)
       assert.ok(result.matches.length > 0, `turn ${turn.turnNumber} must match a tactic`)
@@ -279,6 +296,7 @@ for (const scenario of SCENARIOS) {
 
       score = result.score
       seenTags = result.nextSeenTags
+      previousConceptIds = result.nextConceptIds ?? []
       steps.push({
         turn: turn.turnNumber,
         score: result.score,

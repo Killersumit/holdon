@@ -1,7 +1,7 @@
 export const APP_NAME = 'HoldOn'
 
 export const HONEST_DISCLOSURE =
-  'Browser-only practice simulator · AI-generated English voice drills · Local rule scoring in English, Hinglish, and Devanagari Hindi · No audio or text sent to any server.'
+  'Browser-only practice simulator · AI-generated English & Hinglish voice drills · Local rules + tiny ML scoring in English, Hinglish, and Devanagari Hindi · No audio or text sent to any server.'
 
 export const REPORTING_LINKS = {
   us: {

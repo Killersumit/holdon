@@ -18,7 +18,12 @@ import type {
 } from '../engine/riskEngine'
 import { AppIcon } from './AppIcon'
 import type { IconName } from './AppIcon'
-import { FOCUS_RING, M3ScallopBadge } from './ui'
+import {
+  FOCUS_RING,
+  LOW_BAND_HINT,
+  M3ScallopBadge,
+  formatBandLabel,
+} from './ui'
 
 export interface LiveTestDrawerProps {
   open: boolean
@@ -172,6 +177,7 @@ interface LoggedCallerTurn {
   scoreAfter: number
   matches: SignalMatch[]
   safeIgnored: boolean
+  ml?: { signal: number; cues: string[]; applied: boolean; bump: number }
 }
 
 interface LoggedUserTurn {
@@ -246,6 +252,7 @@ function liveTestReducer(
         scoreAfter: result.score,
         matches: result.matches,
         safeIgnored: result.safeIgnored,
+        ml: result.ml,
       },
     ],
     nextId: state.nextId + 1,
@@ -532,9 +539,9 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                 {state.riskScore}
               </p>
               <p
-                className={`mt-0.5 text-[11px] font-semibold ${bandStyle.caption}`}
+                className={`mt-0.5 text-[11px] font-semibold leading-tight ${bandStyle.caption}`}
               >
-                {band} risk
+                {formatBandLabel(band)}
               </p>
             </div>
             <M3ScallopBadge className={bandStyle.container}>
@@ -783,12 +790,30 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
                               {tag}
                             </span>
                           ))
-                        ) : (
+                        ) : entry.ml?.applied && entry.ml.cues.length > 0 ? null : (
                           <span className="text-[11.5px] text-[var(--text-secondary)]">
-                            No risky signals
+                            {getBand(entry.scoreAfter) === 'Low'
+                              ? `No pattern matched · ${LOW_BAND_HINT}`
+                              : 'No new pattern in this line'}
                           </span>
                         )}
                       </div>
+
+                      {entry.ml?.applied && entry.ml.cues.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            Local pattern cues
+                          </span>
+                          {entry.ml.cues.slice(0, 3).map((cue) => (
+                            <span
+                              key={cue}
+                              className="rounded-full bg-[var(--blue-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--blue-ink)]"
+                            >
+                              {cue}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   )
                 }
@@ -856,7 +881,7 @@ export function LiveTestDrawer({ open, onClose }: LiveTestDrawerProps) {
         </div>
 
         <p className="shrink-0 text-[11px] text-[var(--text-secondary)]/80">
-          Local rules only · No audio or text sent to our servers
+          Local rules + tiny ML · Nothing sent to servers
         </p>
       </div>
     </div>

@@ -87,10 +87,10 @@ while IFS= read -r audio_path; do
     printf 'FAIL  missing audio file public%s\n' "$audio_path"; status=1; audio_ok=0
   fi
 done < <(grep -oE '/audio/[A-Za-z0-9_./-]+\.mp3' "$SRC/data/scenarios.ts" | sort -u)
-if [ "$audio_count" -ne 12 ]; then
-  printf 'FAIL  expected 12 scenario audio paths, found %s\n' "$audio_count"; status=1; audio_ok=0
+if [ "$audio_count" -ne 16 ]; then
+  printf 'FAIL  expected 16 scenario audio paths, found %s\n' "$audio_count"; status=1; audio_ok=0
 fi
-[ "$audio_ok" -eq 1 ] && printf 'ok    all 12 scenario audio files exist in public/\n'
+[ "$audio_ok" -eq 1 ] && printf 'ok    all 16 scenario audio files exist in public/\n'
 
 node scripts/verify-icons.mjs || status=1
 node scripts/verify-engine.mjs || status=1
